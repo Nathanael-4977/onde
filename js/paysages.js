@@ -31,8 +31,20 @@ const SCN={
  neige:{seed:91,sky:['#03060c','#0c1626','#22344d'],stars:60,snow:160,glow:[[.5,.35,.6,'#7f9cc4',.22]],
   layers:[['mount',.56,.26,'#7d93b0',.55,20,.15,.3],['fog','#c8d8ec',.3,.6,.3],['mount',.66,.17,'#45597a',.8,8,.35,.2],['fog','#9fb4d0',.25,.74,.5],['forest',.86,.07,'#0b1420',.95,3,.7],['hill',.96,.04,'#56657c',1,1.5,1,.25]]},
  desert:{seed:131,sky:['#010104','#060818','#1a1430'],stars:260,galaxy:1,glow:[[.72,.86,.5,'#7a4a8a',.16]],
-  layers:[['dune',.74,.07,'#2a1c30',.75,12,.2],['dune',.84,.08,'#140c18',.95,4,.5],['dune',.95,.06,'#050307',1,1.5,1]]}
+  layers:[['dune',.74,.07,'#2a1c30',.75,12,.2],['dune',.84,.08,'#140c18',.95,4,.5],['dune',.95,.06,'#050307',1,1.5,1]]},
+ jour:{seed:149,sky:['#08161d','#24495a','#86aab0'],rays:'#fff1d6',glow:[[.72,.2,.55,'#ffe0b0',.32],[.72,.2,.08,'#fff2d8',.55],[.72,.2,.022,'#fffaf0',.95]],
+  layers:[['mount',.6,.13,'#56808a',.5,22,.15],['fog','#d2e6e2',.32,.63,.3],['hill',.71,.08,'#2c5656',.82,8,.4],['fog','#9cc6bc',.24,.8,.6],['forest',.9,.06,'#081614',1,2,1]],motes:['#fff3d2',30]},
+ sport:{seed:157,sky:['#03050b','#141d33','#c7633f'],glow:[[.5,.68,.6,'#ff7a45',.48],[.5,.68,.11,'#ffbf88',.6],[.5,.68,.024,'#fff2e0',.95]],
+  layers:[['mount',.56,.3,'#2b3247',.62,18,.15,.25],['fog','#ff9a6a',.28,.65,.3],['mount',.67,.22,'#171c2b',.86,8,.4,.18],['fog','#c35f48',.22,.8,.6],['mount',.9,.11,'#06070c',1,2,1]],motes:['#ffc89a',60]},
+ medit:{seed:163,sky:['#02070a','#0a1d21','#29463f'],stars:80,refl:[.3,'#e2f0e6'],glow:[[.3,.3,.38,'#8fc6b4',.22],[.3,.3,.07,'#d4ece2',.42],[.3,.3,.018,'#f4fff8',.95]],flies:['#e6ffb0',16],
+  layers:[['forest',.56,.05,'#1c3936',.55,16,.15],['fog','#a6cec2',.3,.58,.3],['forest',.6,.04,'#0d2123',.86,6,.35],['water',.62,'#02090a'],['fog','#b6dacf',.32,.65,.5],['hill',.95,.03,'#010405',1,1.5,1]]}
 };
+/* Paysage selon l'heure (horloge de l'appareil, rien sur internet) : un choix par jour dans chaque groupe. */
+function sceneHour(d=new Date()){
+ const m=d.getHours()*60+d.getMinutes(),day=Math.floor((d-new Date(d.getFullYear(),0,1))/864e5);
+ const pool=m>=360&&m<540?['aube']:m>=540&&m<1020?['jour','pause']:m>=1020&&m<1230?['focus','agite','mer']:['ete','crea','feu','desert'];
+ return pool[day%pool.length];
+}
 function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function mix(a,b,t){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
 const hx=a=>Math.round(Math.max(0,Math.min(1,a))*255).toString(16).padStart(2,'0');

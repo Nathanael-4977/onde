@@ -7,12 +7,23 @@ const today=()=>dkey(new Date());
 const SITE='https://nathanael-4977.github.io/onde/';
 const TOPWIN=(()=>{try{return window.top===window}catch(e){return false}})();
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+/* Petit bus d'événements : les modules (pensées, voix, sauvegarde) s'y abonnent ; l'application ne dépend pas d'eux. */
+const HK={};
+const hook=(e,f)=>(HK[e]||(HK[e]=[])).push(f);
+const emit=(e,d)=>(HK[e]||[]).forEach(f=>{try{f(d)}catch(x){console.error(x)}});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- État, gardé sur cet appareil ---------- */
+/* v : version du format des données (pour les migrations, et une future synchronisation). */
+const SCHEMA=2;
 const NIGHT0={snd:'pluie',fade:30,al:true,time:'07:00',wsnd:'aube',ramp:20,keep:false,vol:.5};
-let st={vol:.6,int:'moyenne',mode:'50',work:'f1',brk:'p1',day:today(),n:0,min:0,out:'sp',bal:0,stop:0,long:true,hist:{},last:{},
- amb:{},mixT:1,mixes:[],ses:[],land:'auto',evo:true,act:true,wl:false,exo:-1,goal:'',sv:'7',night:{...NIGHT0}};
+const VOICE0={uri:'',vol:.9,rate:.85,off:false};
+const DEF=()=>({v:SCHEMA,vol:.6,int:'moyenne',mode:'50',work:'f1',brk:'p1',day:today(),n:0,min:0,out:'sp',bal:0,stop:0,long:true,hist:{},last:{},
+ amb:{},mixT:1,mixes:[],ses:[],land:'auto',evo:true,act:true,wl:false,exo:-1,goal:'',sv:'7',night:{...NIGHT0},
+ notes:[],psF:'todo',rf:0,warm:0,move:false,voice:{...VOICE0},wallF:'all'});
+let st=DEF();
 const KEY='onde-v1';
+const SESMAX=4000;
 let saveT;
 function saveNow(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,200)};
@@ -34,37 +45,54 @@ function fix(){
  for(const k of['hist','last','amb'])if(!st[k]||typeof st[k]!=='object'||Array.isArray(st[k]))st[k]={};
  for(const k of['mixes','ses'])if(!Array.isArray(st[k]))st[k]=[];
  st.night=Object.assign({},NIGHT0,st.night||{});
+ st.voice=Object.assign({},VOICE0,st.voice&&typeof st.voice==='object'?st.voice:{});
+ st.voice.vol=Math.max(0,Math.min(1,+st.voice.vol||0));st.voice.rate=Math.max(.6,Math.min(1.15,+st.voice.rate||.85));st.voice.off=!!st.voice.off;if(typeof st.voice.uri!=='string')st.voice.uri='';
+ if(!Array.isArray(st.notes))st.notes=[];
+ st.notes=st.notes.filter(n=>n&&typeof n.text==='string'&&n.text.trim()).map(n=>({id:String(n.id||uid()),t:+n.t||Date.now(),text:n.text.slice(0,500),goal:typeof n.goal==='string'?n.goal:'',sid:String(n.sid||''),done:!!n.done}));
+ st.rf=[0,10,15,20].includes(+st.rf)?+st.rf:0;
+ st.warm=Math.max(0,Math.min(1,+st.warm||0));st.move=!!st.move;
+ if(!['all','ok','mi','non'].includes(st.wallF))st.wallF='all';
+ if(!['todo','all'].includes(st.psF))st.psF='todo';
+ st.ses=st.ses.filter(s=>s&&typeof s==='object'&&+s.t>0);if(st.ses.length>SESMAX)st.ses.splice(0,st.ses.length-SESMAX);
+ st.v=SCHEMA;
  if(typeof st.mixT!=='number')st.mixT=1;
  buildMixes();
- if(!TR[st.work]||TR[st.work].pl.kind==='break')st.work='f1';
+ if(!TR[st.work]||['break','medit'].includes(TR[st.work].pl.kind))st.work='f1';
  if(st.brk!=='none'&&!(TR[st.brk]&&['break','nature'].includes(TR[st.brk].pl.kind)))st.brk='p1';
  if(!MODES.hasOwnProperty(st.mode))st.mode='50';
- if(st.land!=='auto'&&st.land!=='hasard'&&!SCN[st.land])st.land='auto';
+ if(!['auto','hasard','heure'].includes(st.land)&&!SCN[st.land])st.land='auto';
  if(typeof st.goal!=='string')st.goal='';
  if(st.day===today()&&st.min&&!st.hist[st.day])st.hist[st.day]=st.min;
  if(st.day!==today()){st.day=today();st.n=0;st.min=0}
 }
 fix();
-const run={phase:'work',left:0,endAt:0,on:false,started:false,t0:0,acc:0,logged:0,big:false,stopAt:0,wound:false};
-const phaseLen=()=>{const m=MODES[st.mode];if(!m)return 0;return(run.phase==='work'?m[0]:run.big?Math.min(m[1]*3,30):m[1])*60000};
+/* sp : séance spéciale en cours ({k:'rit'} rituel de 5 minutes, {k:'gd'} séance guidée), qui remplace le minuteur.
+   sid : identifiant de la session de travail, pour y rattacher les pensées notées. */
+const run={phase:'work',left:0,endAt:0,on:false,started:false,t0:0,acc:0,logged:0,big:false,stopAt:0,wound:false,sp:null,sid:uid(),rfN:0,rfUntil:0,rfMsg:''};
+const TM=()=>run.sp?[run.sp.len/60000,0]:MODES[st.mode];
+const phaseLen=()=>{if(run.sp)return run.sp.len;const m=MODES[st.mode];if(!m)return 0;return(run.phase==='work'?m[0]:run.big?Math.min(m[1]*3,30):m[1])*60000};
 run.left=phaseLen();
 let view=null,libre=null;
 
 /* ---------- Journal des sessions ---------- */
-function logSession(min,tr,kind,full){
+/* k : work (Pomodoro), libre, rit (5 minutes), sport, medit. Seuls les trois premiers comptent comme concentration. */
+const isFocus=s=>!s.k||s.k==='work'||s.k==='libre'||s.k==='rit';
+function pushSes(o){st.ses.push(o);if(st.ses.length>SESMAX)st.ses.splice(0,st.ses.length-SESMAX)}
+function logSession(min,tr,kind,full,k){
  const d=today();if(st.day!==d){st.day=d;st.n=0;st.min=0}
  st.hist[d]=(st.hist[d]||0)+min;
  if(kind==='work'){st.min+=min;if(full)st.n++}
- st.ses.push({t:Date.now(),m:min,pl:tr?tr.pl.id:'',tr:tr?tr.id:'',g:kind==='work'?st.goal:'',r:null});
- if(st.ses.length>1500)st.ses.splice(0,st.ses.length-1500);
+ pushSes({t:Date.now(),m:min,pl:tr?tr.pl.id:'',tr:tr?tr.id:'',g:kind==='work'?st.goal:'',r:null,k:k||kind,id:run.sid});
  saveNow();renderStats();
 }
+function logOther(min,tr,k){if(min<1)return;pushSes({t:Date.now(),m:min,pl:tr?tr.pl.id:'',tr:tr?tr.id:'',g:'',r:null,k,id:run.sid});saveNow();renderStats()}
 /* écoute libre : chaque minute écoutée compte, sauf les sons du soir et de pause */
 function logLibre(){
- if(MODES[st.mode])return;
+ if(TM())return;
  const tot=run.acc+(run.on?Date.now()-run.t0:0),un=tot-run.logged;if(un<60000)return;
  const m=Math.floor(un/60000),tr=cur?cur.tr:libre||TR[st.work];run.logged+=m*60000;
- if(tr&&!['soir','break'].includes(tr.pl.kind))logSession(m,tr,'libre');
+ if(!tr||['soir','break','medit'].includes(tr.pl.kind))return;
+ if(tr.pl.kind==='sport')logOther(m,tr,'sport');else logSession(m,tr,'libre');
 }
 
 /* ---------- Touches multimédia et contrôles du système ---------- */
@@ -83,7 +111,7 @@ try{
 }catch(e){}
 let WL=null;
 async function lockScreen(){
- const want=(NI.on&&st.night.keep)||(st.wl&&run.on);
+ const want=(NI.on&&st.night.keep)||(st.wl&&run.on)||(run.on&&run.sp&&run.sp.k==='gd'); // séance guidée : l'écran reste allumé pour que la voix continue
  try{
   if(want&&!WL&&'wakeLock' in navigator){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}
   else if(!want&&WL){const w=WL;WL=null;await w.release()}
@@ -92,30 +120,31 @@ async function lockScreen(){
 
 /* ---------- Minuteur ---------- */
 const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
-function phaseTrack(){if(!MODES[st.mode])return libre||TR[st.work];return run.phase==='work'?TR[st.work]:(st.brk==='none'?null:TR[st.brk])}
+function phaseTrack(){if(run.sp)return run.sp.tr;if(!MODES[st.mode])return libre||TR[st.work];return run.phase==='work'?TR[st.work]:(st.brk==='none'?null:TR[st.brk])}
 function start(){
- ctx();
- AC.resume();if(outEl.srcObject)outEl.play().catch(()=>{});
+ audioOn();
  run.on=true;run.started=true;
- if(MODES[st.mode])run.endAt=Date.now()+run.left;else run.t0=Date.now();
+ if(TM())run.endAt=Date.now()+run.left;else run.t0=Date.now();
  if(st.stop&&!run.stopAt)run.stopAt=Date.now()+st.stop*60000;
  playTrack(phaseTrack());
  ambSync();lockScreen();
- ui();
+ ui();emit('start');
 }
 function pause(){
- if(!MODES[st.mode])logLibre();
+ if(!TM())logLibre();
  run.on=false;run.stopAt=0;
- if(MODES[st.mode])run.left=run.endAt-Date.now();else run.acc+=Date.now()-run.t0;
- if(AC)AC.suspend();
- lockScreen();media();ui();
+ if(TM())run.left=run.endAt-Date.now();else run.acc+=Date.now()-run.t0;
+ audioOff(()=>!run.on); // fondu de 0,35 s, puis on met le son en veille
+ lockScreen();media();ui();emit('pause');
 }
-function setPhase(p){run.phase=p;if(p==='work')run.big=false;run.left=phaseLen();run.wound=false;if(run.on)run.endAt=Date.now()+run.left;actReset()}
+function setPhase(p){run.phase=p;if(p==='work'){run.big=false;run.sid=uid()}run.left=phaseLen();run.wound=false;run.rfN=0;ACT.forced=false;if(run.on)run.endAt=Date.now()+run.left;actReset()}
 function nextPhase(auto){
+ if(run.sp){spEnd();return}
  const m=MODES[st.mode];if(!m)return;
  if(run.phase==='work'){
   const done=auto?m[0]:Math.floor((phaseLen()-run.left)/60000);
-  if(done>=1){logSession(done,cur?cur.tr:TR[st.work],'work',auto);if(st.goal)showBilan(st.ses.length-1)}
+  if(done>=1)logSession(done,cur?cur.tr:TR[st.work],'work',auto);
+  showBilan(done>=1&&st.goal?st.ses.length-1:-1,run.sid);
   run.big=!!(auto&&st.long&&st.n>0&&st.n%4===0);setPhase('break');chime(1);
   toast(run.big?'Grande pause de '+phaseLen()/60000+' minutes. Bravo pour ces 4 sessions !':'C\'est la pause. Lève-toi, bouge un peu.');
   actPick(1);
@@ -123,17 +152,20 @@ function nextPhase(auto){
  if(run.on){ctx();playTrack(phaseTrack())}
  ui();
 }
-function resetTimer(){logLibre();run.big=false;run.phase='work';run.left=phaseLen();run.acc=0;run.logged=0;run.t0=Date.now();run.wound=false;if(run.on&&MODES[st.mode])run.endAt=Date.now()+run.left;actReset()}
+function resetTimer(){spCancel();logLibre();if(run.started)run.sid=uid();run.rfN=0;ACT.forced=false;run.big=false;run.phase='work';run.left=phaseLen();run.acc=0;run.logged=0;run.t0=Date.now();run.wound=false;if(run.on&&TM())run.endAt=Date.now()+run.left;actReset()}
 function tick(){
- if(run.on&&MODES[st.mode]){
+ if(run.on&&TM()){
   run.left=run.endAt-Date.now();
-  if(st.evo&&run.phase==='work'&&run.left<=120000&&run.left>0)windDown();
-  if(run.left<=0)nextPhase(true);
+  if(!run.sp&&st.evo&&run.phase==='work'&&run.left<=120000&&run.left>0)windDown();
+  if(run.left<=0&&!(run.sp&&run.sp.done))nextPhase(true);
  }
  if(run.on&&run.stopAt&&Date.now()>=run.stopAt){run.stopAt=0;if(cur){fadeOut(cur,10);cur=null}setTimeout(()=>{if(run.on&&!cur)pause()},10500);toast('Arrêt automatique : le son s\'éteint doucement.')}
- if(run.on&&!MODES[st.mode]&&Date.now()-run.t0+run.acc-run.logged>=300000)logLibre();
+ if(run.on&&!TM()&&Date.now()-run.t0+run.acc-run.logged>=300000)logLibre();
+ refocusTick();emit('tick');
+ if(st.land==='heure'&&++hrT>=60){hrT=0;ui()} // le paysage suit l'heure : on vérifie toutes les 30 s
  drawFace();
 }
+let hrT=0;
 setInterval(tick,500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();ui();lockScreen()}});
 addEventListener('pagehide',()=>{logLibre();saveNow()});
@@ -141,7 +173,7 @@ addEventListener('pagehide',()=>{logLibre();saveNow()});
 /* Session qui évolue : la pulsation monte en 5 minutes, puis s'adoucit dans les 2 dernières minutes */
 function evoStart(){
  if(!cur)return;
- const work=MODES[st.mode]&&run.phase==='work';
+ const work=TM()&&run.phase==='work';
  cur.Ls.forEach(L=>{
   if(!L.am)return;
   if(st.evo&&work){const el=(phaseLen()-run.left)/1000;amRamp(L,Math.min(1,.3+.7*el/300),1,Math.max(.1,300-el))}
@@ -159,14 +191,20 @@ function windDown(){
 
 /* choisir un son : il se lance tout de suite */
 function choose(tr){
- const p=tr.pl,k=p.kind,prev=cur?cur.tr:phaseTrack();
+ const p=tr.pl,k=p.kind;
+ if(k==='medit'){gdStart(tr);return}
+ if(run.sp&&run.sp.k==='rit'&&!run.sp.done&&(k==='work'||k==='nature')){ // pendant les 5 minutes, on peut changer d'ambiance
+  run.sp.tr=tr;st.work=tr.id;st.last[p.id]=tr.id;view=p.id;if(run.on)playTrack(tr);else start();save();ui();return;
+ }
+ if(run.sp)resetTimer();
+ const prev=cur?cur.tr:phaseTrack();
  st.last[p.id]=tr.id;view=p.id;
  if(tr.amb){st.amb={...tr.amb};st.mixT=tr.mt;setTrk()}
  else if(prev&&prev.amb){st.amb={};st.mixT=1;setTrk()}
- if(k==='soir'&&MODES[st.mode]){st.mode='libre';resetTimer();toast('Minuteur coupé : écoute libre pour la détente.')}
- const asBreak=k==='break'||(k==='nature'&&MODES[st.mode]&&run.started&&run.phase==='break');
+ if((k==='soir'||k==='sport')&&MODES[st.mode]){st.mode='libre';resetTimer();toast(k==='sport'?'Minuteur coupé : le chrono compte ton temps d\'effort.':'Minuteur coupé : écoute libre pour la détente.')}
+ const asBreak=k==='break'||(k==='nature'&&TM()&&run.started&&run.phase==='break');
  if(asBreak)st.brk=tr.id;else st.work=tr.id;
- if(!MODES[st.mode]){logLibre();libre=tr}
+ if(!TM()){logLibre();libre=tr}
  else{const want=asBreak?'break':'work';if(run.phase!==want)setPhase(want)}
  if(run.on){playTrack(tr);ambSync()}else start();
  if(!$('#mixer').hidden)renderMixer();
@@ -177,12 +215,82 @@ function nextTrack(){
  choose(pl.tracks[(i+1)%pl.tracks.length]);
 }
 
+/* ---------- Séances spéciales : 5 minutes pour démarrer, séances guidées ---------- */
+const RIT=5*60000;
+const ritTrack=()=>{const t=TR[st.work];return t&&['work','nature'].includes(t.pl.kind)?t:TR.l1};
+function spCancel(){if(!run.sp)return;const k=run.sp.k;run.sp=null;ritHide();emit('spstop',k)}
+function ritStart(){
+ if(NI.on||(run.on&&!run.sp))return;
+ spCancel();logLibre();hideBilan();actReset();ACT.forced=false;
+ run.sp={k:'rit',len:RIT,tr:ritTrack()};run.phase='work';run.big=false;run.left=RIT;run.wound=false;run.sid=uid();run.rfN=0;
+ if(run.on){run.endAt=Date.now()+RIT;playTrack(run.sp.tr);ui()}else start();
+ toast('5 minutes, sans pression. À la fin, tu choisis.');
+}
+function spEnd(){
+ const sp=run.sp;if(!sp||sp.done)return;
+ sp.done=true;run.left=0;
+ if(sp.k==='rit'){
+  logSession(Math.round(sp.len/60000),cur?cur.tr:sp.tr,'work',false,'rit');
+  bowls(2,.05);renderRit();ui();
+  return;
+ }
+ // séance guidée : les derniers bols ont sonné, le fond s'efface, puis tout s'arrête
+ logOther(Math.round(sp.len/60000),sp.tr,'medit');emit('gdend');
+ if(cur){fadeOut(cur,8);cur=null}
+ ui();
+ setTimeout(()=>{if(run.sp!==sp)return;run.sp=null;if(run.on)pause();resetTimer();run.started=false;ui();toast('Séance terminée. Prends ton temps avant de te lever.')},8500);
+}
+function renderRit(){
+ const c=$('#ritC');
+ c.innerHTML=`<p class="rt">5 minutes, c'est fait.</p><p class="rs">Le plus dur était de commencer. Et maintenant ?</p>
+  <div class="row"><button class="gl pri" data-rit="go">Continuer : Pomodoro de 25 min</button><button class="gl soft" data-rit="more">Encore 5 minutes</button><button class="gl soft" data-rit="stop">M'arrêter là</button></div>`;
+ c.hidden=false;cardsUI();
+}
+function ritHide(){const c=$('#ritC');if(c){c.hidden=true;cardsUI()}}
+$('#ritC').addEventListener('click',e=>{
+ const b=e.target.closest('[data-rit]');if(!b||!run.sp||run.sp.k!=='rit')return;
+ const a=b.dataset.rit;
+ if(a==='more'){Object.assign(run.sp,{done:false,len:RIT});run.left=RIT;run.endAt=Date.now()+RIT;ritHide();if(!run.on)start();ui();return}
+ if(a==='go'){
+  const tr=run.sp.tr;run.sp=null;ritHide();
+  st.mode='25';if(tr&&['work','nature'].includes(tr.pl.kind))st.work=tr.id;
+  run.phase='work';run.big=false;run.left=phaseLen();run.wound=false;run.rfN=0;run.endAt=Date.now()+run.left;save();
+  if(!run.on)start();ui();toast('C\'est parti pour 25 minutes.');return;
+ }
+ run.sp=null;ritHide();if(run.on)pause();resetTimer();run.started=false;ui();toast('Bravo d\'avoir commencé.');
+});
+function gdStart(tr){
+ const sc=SEANCES[tr.gd];if(!sc||NI.on)return;
+ if(run.sp&&run.sp.k==='gd'&&run.sp.tr===tr&&!run.sp.done){if(!run.on)start();return}
+ // ce qui a déjà été fait de la session de travail est gardé
+ if(!run.sp&&run.started&&MODES[st.mode]&&run.phase==='work'){const done=Math.floor((phaseLen()-run.left)/60000);if(done>=1)logSession(done,cur?cur.tr:TR[st.work],'work',false)}
+ if(!run.sp&&!MODES[st.mode])logLibre();
+ spCancel();hideBilan();actReset();ACT.forced=false;
+ run.sp={k:'gd',len:sc.min*60000,tr};run.phase='work';run.big=false;run.left=run.sp.len;run.wound=false;run.acc=0;run.logged=0;run.rfN=0;
+ view=tr.pl.id;st.last[tr.pl.id]=tr.id;save();
+ emit('gdstart',tr);
+ if(run.on){run.endAt=Date.now()+run.left;playTrack(tr);ambSync();lockScreen();media();ui()}else start();
+}
+
+/* ---------- Carillon de recentrage : un bol très doux toutes les 10, 15 ou 20 minutes de travail ---------- */
+const workEl=()=>TM()?phaseLen()-run.left:run.acc+(run.on?Date.now()-run.t0:0);
+function refocusTick(){
+ const n=+st.rf;if(!n||!run.on||run.phase!=='work'||NI.on||(run.sp&&(run.sp.k==='gd'||run.sp.done))||(cur&&cur.tr.pl.kind==='sport'))return;
+ const k=Math.floor(workEl()/(n*60000));
+ if(k>run.rfN){run.rfN=k;if(!(TM()&&run.left<60000))refocus()} // pas juste avant la fin : la cloche de fin suffit
+}
+function refocus(){
+ bowl(.045,233);
+ run.rfMsg=st.goal?'Toujours sur ton objectif ?':'Toujours sur ta tâche ?';run.rfUntil=Date.now()+6000;
+ const d=$('.dial');d.classList.remove('rf');void d.offsetWidth;d.classList.add('rf');drawFace();
+}
+
 /* ---------- Objectif de session ---------- */
 let goalEdit=false,goalKey='';
 const ICPEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 const ICPLUS='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 function renderGoal(){
- const box=$('#goalR'),show=$('#bilan').hidden&&(run.phase==='work'||!MODES[st.mode]);
+ const box=$('#goalR'),show=$('#bilan').hidden&&(run.phase==='work'||!TM())&&!(run.sp&&run.sp.k==='gd');
  box.hidden=!show;if(!show)return;
  const key=goalEdit?'edit':'v'+st.goal;if(key===goalKey)return;goalKey=key;
  if(goalEdit){
@@ -196,22 +304,28 @@ $('#goalR').addEventListener('click',e=>{if(e.target.closest('#gEd')){goalEdit=t
 $('#goalR').addEventListener('submit',e=>{e.preventDefault();st.goal=$('#gIn').value.trim();goalEdit=false;save();renderGoal();if(st.goal)toast('Objectif noté. Bonne session !')});
 $('#goalR').addEventListener('keydown',e=>{if(e.key==='Escape'&&goalEdit){e.stopPropagation();goalEdit=false;renderGoal()}});
 $('#goalR').addEventListener('focusout',e=>{if(goalEdit&&!e.currentTarget.contains(e.relatedTarget)){st.goal=$('#gIn').value.trim();goalEdit=false;save();setTimeout(renderGoal)}});
-let bilanI=-1;
-function showBilan(i){
- bilanI=i;const s=st.ses[i];
- $('#bilan').innerHTML=`<p>Session terminée. <q>${esc(s.g)}</q> : c'est fait ?</p><div class="row"><button class="gl soft" data-r="ok">Fini</button><button class="gl soft" data-r="mi">À moitié</button><button class="gl soft" data-r="non">Pas encore</button></div>`;
- $('#bilan').hidden=false;goalKey='';
+/* Bilan de fin de session : l'objectif (c'est fait ?) et les pensées notées pendant la session. */
+let bil={i:-1,sid:''};
+function showBilan(i,sid){bil={i,sid:sid||''};renderBilan()}
+function renderBilan(){
+ const s=st.ses[bil.i],goal=!!(s&&s.g&&!s.r),notes=psOf(bil.sid);
+ if(!goal&&!notes.length){$('#bilan').hidden=true;goalKey='';cardsUI();return}
+ $('#bilan').innerHTML=(goal?`<p>Session terminée. <q>${esc(s.g)}</q> : c'est fait ?</p><div class="row"><button class="gl soft" data-r="ok">Fini</button><button class="gl soft" data-r="mi">À moitié</button><button class="gl soft" data-r="non">Pas encore</button></div>`:'')
+  +(notes.length?psBilanHTML(notes,!goal):'');
+ $('#bilan').hidden=false;goalKey='';cardsUI();
 }
-function hideBilan(){$('#bilan').hidden=true;goalKey=''}
+function hideBilan(){$('#bilan').hidden=true;bil={i:-1,sid:''};goalKey='';cardsUI()}
+const cardsUI=()=>$('#stage').classList.toggle('brk',!$('#act').hidden||!$('#bilan').hidden||!$('#ritC').hidden); // le cadran rapetisse pour leur faire de la place
 $('#bilan').addEventListener('click',e=>{
- const b=e.target.closest('[data-r]');if(!b||!st.ses[bilanI])return;
- const r=b.dataset.r;st.ses[bilanI].r=r;
+ if(e.target.closest('[data-bclose]')){hideBilan();ui();return}
+ const b=e.target.closest('[data-r]');if(!b||!st.ses[bil.i])return;
+ const r=b.dataset.r;st.ses[bil.i].r=r;
  if(r==='ok'){st.goal='';toast('Bravo ! Un objectif de plus.')}else toast('L\'objectif reste noté pour la prochaine session.');
- hideBilan();saveNow();renderStats();ui();
+ saveNow();renderBilan();renderStats();ui();
 });
 
 /* ---------- Pause active ---------- */
-const ACT={i:0,run:false,done:false,t0:0,plan:[],cur:-1,iv:null};
+const ACT={i:0,run:false,done:false,t0:0,plan:[],cur:-1,iv:null,forced:false}; // forced : ouverte avec P en dehors de la pause
 function actPick(step){if(st.exo<0)st.exo=-1;st.exo=((st.exo+step)%EXO.length+EXO.length)%EXO.length;ACT.i=st.exo;actReset();save()}
 function actReset(){clearInterval(ACT.iv);ACT.run=false;ACT.done=false;ACT.cur=-1;$('#act').innerHTML=''}
 function renderAct(){
@@ -220,7 +334,7 @@ function renderAct(){
  else if(running)v=e.br?'<div class="actv"><div class="bub"><i id="bubI"></i><span id="bubL"></span></div><div class="cap" id="actC"></div></div>'
   :'<div class="actv"><div class="now" id="actL"></div><div class="sec" id="actS"></div><div class="actbar"><i id="actB"></i></div></div>';
  const btn=running?'<button class="gl soft" id="actStop">Arrêter</button>':`<button class="gl soft" id="actGo">${ACT.done?'Recommencer':e.s&&!e.s.length?'C\'est fait':'Commencer'}</button>`;
- $('#act').innerHTML=`<div class="acth"><span class="k">Pause active</span><button class="lnk" id="actNext">Autre idée</button></div><h3>${esc(e.n)}</h3>${running?'':`<p>${esc(e.d)}</p>`}${v}${btn}`;
+ $('#act').innerHTML=`<div class="acth"><span class="k">${ACT.forced?'Respiration':'Pause active'}</span><button class="lnk" id="actNext">Autre idée</button>${ACT.forced?'<button class="lnk nx" id="actClose">Fermer</button>':''}</div><h3>${esc(e.n)}</h3>${running?'':`<p>${esc(e.d)}</p>`}${v}${btn}`;
 }
 function softBell(n=1){if(AC&&AC.state==='running')for(let k=0;k<n;k++)bell(AC.currentTime+.02+k*.5,784,.045,0)}
 function actGo(){
@@ -233,7 +347,7 @@ function actTick(){
  if(!ACT.run)return;
  const e=EXO[ACT.i],el=(Date.now()-ACT.t0)/1000;let acc=0,idx=-1;
  for(let i=0;i<ACT.plan.length;i++){if(el<acc+ACT.plan[i][0]){idx=i;break}acc+=ACT.plan[i][0]}
- if(idx<0){clearInterval(ACT.iv);ACT.run=false;ACT.done=true;softBell(2);renderAct();return}
+ if(idx<0){clearInterval(ACT.iv);ACT.run=false;ACT.done=true;softBell(2);renderAct();if(ACT.forced)setTimeout(()=>{if(ACT.forced&&ACT.done)actClose()},4000);return}
  const[d,l,c]=ACT.plan[idx];
  if(idx!==ACT.cur){
   ACT.cur=idx;if(idx>0)softBell();
@@ -246,7 +360,15 @@ $('#act').addEventListener('click',e=>{
  if(e.target.closest('#actNext')){actPick(1);renderAct()}
  else if(e.target.closest('#actGo'))actGo();
  else if(e.target.closest('#actStop')){actReset();renderAct()}
+ else if(e.target.closest('#actClose'))actClose();
 });
+function actClose(){ACT.forced=false;ACT.i=Math.max(0,st.exo);actReset();ui()}
+/* P : lance (ou arrête) l'exercice de la pause ; en dehors de la pause, ouvre une respiration guidée sans arrêter le minuteur */
+function actKey(){
+ if(NI.on)return;
+ if(!$('#act').hidden){if(ACT.run){actReset();if(ACT.forced)actClose();else renderAct()}else actGo();return}
+ ACT.forced=true;ACT.i=Math.max(0,EXO.findIndex(x=>x.id==='coh'));actReset();ui();actGo();
+}
 
 /* ---------- Mixeur ---------- */
 function ambSync(){for(const a of AMB)ambSet(a.id,run.on?(st.amb[a.id]||0):0)}
@@ -264,8 +386,20 @@ $('#mxList').addEventListener('input',e=>{
  mixBadge();save();
 });
 $('#mxT').oninput=e=>{st.mixT=+e.target.value;setTrk();save()};
+const warmLab=v=>v<.02?'Désactivée':v<.35?'Légère':v<.7?'Moyenne':'Forte';
+function comfortUI(){
+ $('#warm').value=st.warm;$('#warmV').textContent=warmLab(+st.warm);$('#move').checked=!!st.move;
+ const blocked=st.move&&Math.abs(+st.bal)>=.02;
+ $('#moveH').textContent=blocked?'En pause : tu as réglé l\'équilibre gauche/droite dans les réglages. Remets-le au centre pour retrouver le mouvement.'
+  :'Le vent, les vagues, les oiseaux, les grillons et l\'orage glissent très lentement d\'une enceinte à l\'autre (un aller-retour toutes les 20 à 40 secondes).';
+ $('#moveH').classList.toggle('warn',blocked);
+}
+$('#warm').oninput=e=>{st.warm=+e.target.value;setWarm();$('#warmV').textContent=warmLab(st.warm);save()};
+$('#move').onchange=e=>{st.move=e.target.checked;setMove();comfortUI();save()};
 $('#mxZero').onclick=()=>{st.amb={};st.mixT=1;setTrk();ambSync();renderMixer();mixBadge();save()};
 $('#mxSave').onclick=()=>{
+ const base=cur?cur.tr:phaseTrack();
+ if(base&&['medit','sport'].includes(base.pl.kind)){toast('Les séances guidées et les rythmes de sport ne s\'enregistrent pas en mélange.');return}
  if(!Object.keys(st.amb).length&&st.mixT===1){toast('Ajoute d\'abord une ambiance.');return}
  const f=$('#mxForm');f.hidden=false;$('#mxName').value='Mélange '+(st.mixes.length+1);$('#mxName').select();$('#mxName').focus();
 };
@@ -417,7 +551,7 @@ function renderStats(){
   const tip=d.d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+' : '+fmtM(v[i]);
   return`<div class="${d.td?'td':''}" data-tip="${esc(tip)}"><span>${N===7&&v[i]?v[i]:''}</span><div class="col"><i style="height:${v[i]/mx*100}%"></i></div><em>${lb}</em></div>`}).join('');
  // heures
- const H=new Array(24).fill(0),work=st.ses.filter(s=>s.m>0);
+ const H=new Array(24).fill(0),work=st.ses.filter(s=>s.m>0&&isFocus(s));
  for(const s of work){let t=s.t-s.m*60000;const end=s.t;while(t<end){const d=new Date(t),h=d.getHours(),nx=new Date(d.getFullYear(),d.getMonth(),d.getDate(),h+1).getTime(),seg=Math.min(end,nx)-t;H[h]+=seg/60000;t+=seg}}
  const hm2=Math.max(...H);
  $('#hrs').innerHTML=H.map((m,h)=>`<i data-tip="${h} h – ${h+1} h : ${fmtM(Math.round(m))}" style="${m?`background:color-mix(in srgb,var(--acc) ${Math.round(18+82*m/hm2)}%,#ffffff0d)`:''}"></i>`).join('');
@@ -434,12 +568,13 @@ function renderStats(){
   <div class="legend">${G2.map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} <b>${cnt[k]}</b></span>`).join('')}</div><p class="cap">Sur ${all.length} session${all.length>1?'s':''} avec un objectif.</p>`
   :'<p class="empty">Écris un objectif avant ta prochaine session : tu verras ici ce que tu termines.</p>';
  $$('#svSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.sv));
+ emit('stats');
 }
 $('#svSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.sv=b.dataset.v;save();renderStats()}});
 $('#csv').onclick=()=>{
  if(!st.ses.length){toast('Pas encore de session enregistrée.');return}
- const R={ok:'fini',mi:'à moitié',non:'pas fini'};
- const rows=[['date','heure de début','minutes','playlist','son','objectif','résultat']].concat(st.ses.map(s=>{const d=new Date(s.t-s.m*60000);return[d.toLocaleDateString('fr-FR'),d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),s.m,PLID[s.pl]?.name||'',TR[s.tr]?.name||'',s.g||'',R[s.r]||'']}));
+ const R={ok:'fini',mi:'à moitié',non:'pas fini'},K={work:'Pomodoro',libre:'Écoute libre',rit:'5 minutes pour démarrer',sport:'Sport',medit:'Séance guidée'};
+ const rows=[['date','heure de début','minutes','playlist','son','objectif','résultat','type']].concat(st.ses.map(s=>{const d=new Date(s.t-s.m*60000);return[d.toLocaleDateString('fr-FR'),d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),s.m,PLID[s.pl]?.name||'',TR[s.tr]?.name||'',s.g||'',R[s.r]||'',K[s.k]||'Pomodoro']}));
  const csv='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='onde-statistiques.csv';document.body.append(a);a.click();a.remove();
 };
@@ -452,11 +587,12 @@ const ICP='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentCol
 const ICS='<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></g></svg>';
 const ICW='<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="4" y="9" width="3" height="6" rx="1.5"/><rect x="10.5" y="5" width="3" height="14" rx="1.5"/><rect x="17" y="8" width="3" height="8" rx="1.5"/></g></svg>';
 const ICX='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
-const durL=p=>p.kind==='break'?'10 min':p.kind==='soir'?'Sans minuteur':p.kind==='nature'?'Travail ou pause':p.id==='mix'?MIXPL.tracks.length+' mélange'+(MIXPL.tracks.length>1?'s':''):'50 min';
+const durL=p=>p.kind==='break'?'10 min':p.kind==='soir'||p.kind==='sport'?'Sans minuteur':p.kind==='medit'?'De 5 à 20 min':p.kind==='nature'?'Travail ou pause':p.id==='mix'?MIXPL.tracks.length+' mélange'+(MIXPL.tracks.length>1?'s':''):'50 min';
 const tag=t=>t.bin&&st.out==='hp'?'<span class="tag">Casque</span>':'';
 let rndScene=null;
 function sceneFor(tr){
  if(st.land==='auto')return sceneOf(tr);
+ if(st.land==='heure')return sceneHour();
  if(st.land==='hasard'){if(!rndScene||rndScene.tr!==tr.id){const ids=Object.keys(SCN);rndScene={tr:tr.id,id:ids[Math.random()*ids.length|0]}}return rndScene.id}
  return st.land;
 }
@@ -480,12 +616,12 @@ function renderPL(){
 }
 function renderSci(){
  const q=s=>'https://scholar.google.com/scholar?q='+encodeURIComponent(s);
- $('#sci').innerHTML=SCI.map(s=>`<div class="sr"><h3>${esc(s.n)}</h3><div><div class="lvb"><i style="width:${LV[s.lv]}%"></i></div><div class="lv">${s.lv}</div></div><p>${esc(s.e)} ${s.r.map(r=>`<a href="${q(r[1])}">${esc(r[0])}</a>`).join(', ')}.</p></div>`).join('');
+ $('#sci').innerHTML=SCIG.map(([t,d],g)=>`<div class="scig"><div class="sgh"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>${SCI.filter(s=>s.g===g).map(s=>`<div class="sr${g===2?' np':''}"><h3>${esc(s.n)}</h3><div><div class="lvb"><i style="width:${LV[s.lv]}%"></i></div><div class="lv">${s.lv}</div></div><p>${esc(s.e)}${s.r.length?' '+s.r.map(r=>`<a href="${q(r[1])}">${esc(r[0])}</a>`).join(', ')+'.':''}</p></div>`).join('')}</div>`).join('');
 }
 function renderSelects(){
  const og=(lab,ts)=>`<optgroup label="${esc(lab)}">${ts.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`;
  $('#brk').innerHTML=og('Pause',PLID.pause.tracks)+og('Nature',PLID.nature.tracks)+'<option value="none">Silence</option>';$('#brk').value=st.brk;
- $('#land').innerHTML='<option value="auto">Celui du son</option><option value="hasard">Au hasard à chaque son</option>'+Object.keys(SCN).map(k=>`<option value="${k}">${esc(SCNN[k]||k)}</option>`).join('');$('#land').value=st.land;
+ $('#land').innerHTML='<option value="auto">Celui du son</option><option value="heure">Selon l\'heure de la journée</option><option value="hasard">Au hasard à chaque son</option>'+Object.keys(SCN).map(k=>`<option value="${k}">${esc(SCNN[k]||k)}</option>`).join('');$('#land').value=st.land;
 }
 const OUTH={sp:'Les battements sont monauraux : les deux sons passent dans chaque enceinte, la pulsation s\'entend sans casque.',hp:'Les battements sont binauraux : un son par oreille. Ils ne marchent qu\'avec un casque.'};
 function ui(){
@@ -498,32 +634,37 @@ function ui(){
  $('#play').setAttribute('aria-label',run.on?'Pause':'Lecture');
  $('#tn').textContent=tr?tr.name:'Silence';
  $('#tp').textContent=tr?tr.pl.name:'Pause';
- const m=MODES[st.mode];
- $('#skip').hidden=!m;$('#skipL').textContent=run.phase==='work'?'Passer à la pause':'Reprendre le travail';
+ const m=TM();
+ $('#skip').hidden=!m||!!run.sp;$('#skipL').textContent=run.phase==='work'?'Passer à la pause':'Reprendre le travail';
  const pr=(sel,v)=>$$(sel+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(v)));
- pr('#modeSeg',st.mode);pr('#intSeg',st.int);pr('#outSeg',st.out);pr('#stopSeg',st.stop);
+ pr('#modeSeg',st.mode);pr('#intSeg',st.int);pr('#outSeg',st.out);pr('#stopSeg',st.stop);pr('#rfSeg',st.rf);
+ $('#landH').hidden=st.land!=='heure';
  $('#outHint').textContent=OUTH[st.out];
  const playId=cur&&run.on?cur.tr.id:null,playPl=playId?TR[playId].pl.id:null;
  $$('.pr').forEach(li=>{li.classList.toggle('open',li.dataset.pl===view);li.querySelector('.eq').innerHTML=li.dataset.pl===playPl?ICW:''});
  $$('button[data-t]').forEach(b=>{const id=b.dataset.t;b.setAttribute('aria-current',id===playId||(!playId&&(id===st.work||id===st.brk)));const i=b.querySelector('.i');if(i)i.innerHTML=id===playId?ICW:ICP});
  $('#hpNote').hidden=!(st.out==='hp'&&show.bin);
- const sa=!!(st.act&&m&&run.phase==='break'&&run.started);
- $('#act').hidden=!sa;$('#stage').classList.toggle('brk',sa);if(sa&&!$('#act').innerHTML)renderAct();
- renderGoal();mixBadge();
+ const sa=!!(st.act&&m&&run.phase==='break'&&run.started&&!run.sp)||ACT.forced;
+ $('#act').hidden=!sa;if(sa&&!$('#act').innerHTML)renderAct();cardsUI();
+ $('#ritR').hidden=run.started||!!run.sp||NI.on;
+ $('#stage').classList.toggle('gd',!!(run.sp&&run.sp.k==='gd'));
+ renderGoal();mixBadge();muteUI();emit('ui');
  drawFace();
 }
 function drawFace(){
- const m=MODES[st.mode];let ph,cl;
+ const m=TM();let ph,cl;
  if(m){cl=fmt(run.left);ph=run.phase==='work'?'Travail · session '+((st.day===today()?st.n:0)+1):run.big?'Grande pause':'Pause'}
  else{cl=fmt(run.acc+(run.on?Date.now()-run.t0:0));ph='Écoute libre'}
+ if(run.sp)ph=run.sp.k==='rit'?(run.sp.done?'Les 5 minutes sont passées':'Juste 5 minutes'):(run.sp.done?'Séance terminée':'Séance guidée');
  if(!run.started)ph='Prêt à commencer';
  else if(!run.on)ph='En pause';
+ else if(Date.now()<run.rfUntil)ph=run.rfMsg;
  if(run.on&&cur&&AC){const L=cur.Ls.find(L=>L.breath);if(L){const b=L.breath,c=b.ins+b.ex,x=((AC.currentTime-b.t0)%c+c)%c;ph=x<b.ins?'Inspire':'Expire'}}
  if($('#clock').textContent!==cl)$('#clock').textContent=cl;
  if($('#ph').textContent!==ph)$('#ph').textContent=ph;
  const sl=$('#stopL');
  if(run.on&&run.stopAt){const r=Math.max(1,Math.ceil((run.stopAt-Date.now())/60000));sl.textContent='Arrêt automatique dans '+r+' min';sl.hidden=false}else sl.hidden=true;
- if(m&&run.started)document.title=cl+' · '+(run.phase==='work'?'Travail':'Pause');
+ document.title=m&&run.started?cl+' · '+(run.sp?(run.sp.k==='rit'?'5 minutes':'Séance guidée'):run.phase==='work'?'Travail':'Pause'):'Onde, sons de concentration';
 }
 let tt;
 function toast(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3600)}
@@ -535,7 +676,7 @@ function closeM(sel){const m=$(sel);if(m.hidden)return;m.hidden=true;if(lastFocu
 $$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-close]'))closeM('#'+m.id)}));
 const openModal=()=>[...$$('.modal')].find(m=>!m.hidden);
 $('#openSet').onclick=()=>openM('#modal');
-$('#openMix').onclick=()=>{$('#mxForm').hidden=true;renderMixer();openM('#mixer')};
+$('#openMix').onclick=()=>{$('#mxForm').hidden=true;renderMixer();comfortUI();openM('#mixer')};
 $('#openNight').onclick=()=>{renderNightSet();openM('#nightSet')};
 
 /* ---------- Événements ---------- */
@@ -553,13 +694,31 @@ seg('#modeSeg',v=>{logLibre();st.mode=v;libre=null;resetTimer();hideBilan();if(r
 seg('#intSeg',v=>{st.int=v;if(cur)cur.Ls.forEach(applyAM)});
 seg('#outSeg',v=>{st.out=v;if(cur&&run.on&&cur.tr.bin)playTrack(cur.tr,true);renderList();renderPL()});
 seg('#stopSeg',v=>{st.stop=+v;run.stopAt=st.stop&&run.on?Date.now()+st.stop*60000:0});
+seg('#rfSeg',v=>{st.rf=+v;run.rfN=st.rf?Math.floor(workEl()/(st.rf*60000)):0}); // pas de bol immédiat en changeant le réglage
 $('#play').onclick=()=>{run.on?pause():start()};
 $('#next').onclick=()=>nextTrack();
 $('#skip').onclick=()=>nextPhase(false);
 $('#reset').onclick=()=>{resetTimer();if(run.on)playTrack(phaseTrack(),true);ui()};
-$('#vol').oninput=e=>{st.vol=+e.target.value;setVol();save()};
-$('#bal').oninput=e=>{st.bal=+e.target.value;setBal();save()};
-$('#balZero').onclick=()=>{st.bal=0;$('#bal').value=0;setBal();save()};
+$('#vol').oninput=e=>{st.vol=+e.target.value;setVol();if(MUTED)toggleMute();save()};
+$('#bal').oninput=e=>{st.bal=+e.target.value;setBal();setMove();save()};
+$('#balZero').onclick=()=>{st.bal=0;$('#bal').value=0;setBal();setMove();save()};
+/* Muet progressif (touche M ou icône du volume) */
+const ICVOL='<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const ICMUTE='<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+function toggleMute(){setMute(!MUTED);emit('mute',MUTED);muteUI()}
+function muteUI(){
+ const b=$('#muteB'),k=MUTED?'1':'0';$('#muteL').hidden=!MUTED;if(b.dataset.m===k)return;b.dataset.m=k;
+ b.innerHTML=MUTED?ICMUTE:ICVOL;b.setAttribute('aria-pressed',MUTED);const l=MUTED?'Remettre le son (touche M)':'Couper le son (touche M)';b.setAttribute('aria-label',l);b.title=l;
+}
+$('#muteB').onclick=toggleMute;
+$('#ritB').onclick=()=>ritStart();
+/* S : démarrer vite. Sans session en cours ni objectif écrit, ce sont les 5 minutes sans pression. */
+function quickStart(){
+ if(NI.on)return;
+ if(run.on){toast('C\'est déjà parti.');return}
+ if(run.started||run.sp||st.goal){start();return}
+ ritStart();
+}
 $('#test').onclick=()=>{
  ctx();
  if(!run.on&&cur){fadeOut(cur,.1);cur=null}
@@ -573,14 +732,30 @@ $('#evo').onchange=e=>{st.evo=e.target.checked;save();if(run.on)evoStart()};
 $('#actChk').onchange=e=>{st.act=e.target.checked;save();ui()};
 $('#wl').onchange=e=>{st.wl=e.target.checked;save();lockScreen()};
 $('#land').onchange=e=>{st.land=e.target.value;rndScene=null;save();ui()};
-$('#brk').onchange=e=>{st.brk=e.target.value;if(st.brk!=='none')st.last[TR[st.brk].pl.id]=st.brk;if(run.on&&run.phase==='break'&&MODES[st.mode])playTrack(phaseTrack());save();ui()};
+$('#brk').onchange=e=>{st.brk=e.target.value;if(st.brk!=='none')st.last[TR[st.brk].pl.id]=st.brk;if(run.on&&run.phase==='break'&&TM())playTrack(phaseTrack());save();ui()};
+/* Raccourcis : désactivés pendant la saisie d'un texte, dans une fenêtre ouverte et en mode nuit. */
+const typing=el=>!!el&&(el.isContentEditable||/^(TEXTAREA|SELECT)$/.test(el.tagName)||(el.tagName==='INPUT'&&!/^(range|checkbox|radio|button|submit|reset|color|file)$/i.test(el.type)));
 document.addEventListener('keydown',e=>{
  const om=openModal();
- if(e.key==='Escape'&&om){closeM('#'+om.id);return}
- if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||om||NI.on||e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('#play').click()}
- if(e.key==='n'||e.key==='N')nextTrack();
- if((e.key==='f'||e.key==='F')&&!$('#fs').hidden)toggleFS();
+ if(e.key==='Escape'){
+  if(om){closeM('#'+om.id);return}
+  if(psOpen()){psClose();return}
+  if(ACT.forced)actClose();
+  return;
+ }
+ if(typing(e.target)||om||NI.on||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code==='Space'){
+  if(/^(BUTTON|INPUT|SELECT|SUMMARY)$/.test(e.target.tagName))return; // sur un bouton ou un réglage, l'espace garde son rôle habituel
+  e.preventDefault();if(!e.repeat)$('#play').click();return;
+ }
+ if(e.repeat||e.key.length!==1)return;
+ const k=e.key.toLowerCase();
+ if(k==='n')nextTrack();
+ else if(k==='f'){if(!$('#fs').hidden)toggleFS()}
+ else if(k==='t'){e.preventDefault();psToggle()} // sans preventDefault, le « t » s'écrirait dans le champ qui vient de s'ouvrir
+ else if(k==='m')toggleMute();
+ else if(k==='p')actKey();
+ else if(k==='s')quickStart();
 });
 
 /* ---------- Plein écran et installation ---------- */
@@ -626,7 +801,7 @@ function frame(now){
  g2.fillStyle=gr;g2.beginPath();g2.arc(cx,cy,rd,0,7);g2.fill();
  g2.lineCap='round';g2.lineWidth=Math.max(5,w*.012);
  g2.strokeStyle='#ffffff22';g2.beginPath();g2.arc(cx,cy,R,0,7);g2.stroke();
- if(MODES[st.mode]){const fr=1-Math.max(0,run.left)/phaseLen();if(fr>0.001){g2.strokeStyle=c;g2.beginPath();g2.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+fr*Math.PI*2);g2.stroke()}}
+ if(TM()){const fr=1-Math.max(0,run.left)/phaseLen();if(fr>0.001){g2.strokeStyle=c;g2.beginPath();g2.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+fr*Math.PI*2);g2.stroke()}}
  const r0=R*.86;g2.lineWidth=1.6;g2.strokeStyle='#ffffffb0';g2.beginPath();
  const n=180;let amp=0;
  if(run.on&&ana&&!still.matches){if(!td)td=new Float32Array(ana.fftSize);ana.getFloatTimeDomainData(td);let pk=0;for(const v of td)pk=Math.max(pk,Math.abs(v));amp=1/Math.max(pk,.04)}
@@ -634,15 +809,23 @@ function frame(now){
  g2.stroke();
 }
 
+/* Réapplique tout l'état (au démarrage, ou après l'import d'une sauvegarde). */
+function applyState(){
+ $('#vol').value=st.vol;$('#bal').value=st.bal;$('#long').checked=!!st.long;$('#evo').checked=!!st.evo;$('#actChk').checked=!!st.act;$('#wl').checked=!!st.wl;
+ setVol();setBal();setTrk();setWarm();setMove();ambSync();mixBadge();
+ renderList();renderPL();renderSelects();renderStats();comfortUI();emit('state');ui();
+}
 /* ---------- Démarrage ---------- */
 function boot(d){
  if(d&&d.st){Object.assign(st,d.st);fix()}
  run.left=phaseLen();ACT.i=Math.max(0,st.exo);
  skySize();addEventListener('resize',()=>{clearTimeout(skyT);skyT=setTimeout(skySize,120)});
  $('#vol').value=st.vol;$('#bal').value=st.bal;$('#long').checked=!!st.long;$('#evo').checked=!!st.evo;$('#actChk').checked=!!st.act;$('#wl').checked=!!st.wl;
- renderList();renderPL();renderSci();renderSelects();renderStats();instHint();ui();
+ renderList();renderPL();renderSci();renderSelects();renderStats();instHint();comfortUI();emit('boot');ui();
  requestAnimationFrame(frame);
  window.claude?.hot?.snapshot?.(()=>({st}));
 }
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+/* On démarre une fois tous les scripts chargés : les modules (pensées, voix, sauvegarde) sont alors prêts. */
+const go=()=>window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
 addEventListener('claude:export',e=>e.detail.setRows('#pls',PL.flatMap(p=>p.tracks.map(t=>({Playlist:p.name,Son:t.name,Description:t.desc,Battement:t.bin?'oui':'non',Preuves:p.ev})))));

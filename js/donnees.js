@@ -1,7 +1,10 @@
 /* Onde : les données (playlists, ambiances du mixeur, sons de nuit, exercices de pause, science). */
 
 /* Chaque son est une liste de couches ; t = type de couche, voir js/sons.js.
-   kind : work (travail), break (pause), soir (sans minuteur), nature (travail ou pause). */
+   kind : work (travail), break (pause), soir (sans minuteur), nature (travail ou pause),
+   sport (sans minuteur, compté à part), medit (séance guidée à durée fixe : gd = script de js/seances.js). */
+const NSDRL=[{t:'noise',c:'pink',g:.16,lp:1100},{t:'waves',g:.32,per:15,far:1}];
+const MEDL=[{t:'drone',root:98,g:.05,lp:600,per:12},{t:'noise',c:'pink',g:.08,lp:1400}];
 const PL=[
  {id:'focus',name:'Concentration profonde',short:'Focus',c:'#ff7f5c',kind:'work',ev:'Bonne',goal:'Travail long : code, rédaction, exercices difficiles.',
   why:'Musique sans paroles dont le volume pulse environ 16 fois par seconde (modulation bêta), le principe de Brain.fm.',
@@ -15,7 +18,9 @@ const PL=[
   tracks:[
    {id:'a1',name:'Bruit brun',desc:'Grave, comme une cascade lointaine',L:[{t:'noise',c:'brown',g:.55}]},
    {id:'a2',name:'Bruit rose',desc:'Plus clair, comme une pluie régulière',L:[{t:'noise',c:'pink',g:.32,lp:9000}]},
-   {id:'a3',name:'Brun et pluie',desc:'Les deux mélangés',L:[{t:'noise',c:'brown',g:.38},{t:'rain',g:.25}]}
+   {id:'a3',name:'Brun et pluie',desc:'Les deux mélangés',L:[{t:'noise',c:'brown',g:.38},{t:'rain',g:.25}]},
+   {id:'a4',name:'Bruit vert',desc:'Médiums doux, comme une cascade proche ou un ventilateur',L:[{t:'noise',c:'green',g:.5}]},
+   {id:'a5',name:'Bruit violet',desc:'Aigus marqués : à garder bas, ou avec la chaleur du mixeur',L:[{t:'noise',c:'violet',g:.26,lp:9000}]}
   ]},
  {id:'memo',name:'Mémoire et apprentissage',short:'Mémoire',c:'#7cc6fe',kind:'work',ev:'Modérée',goal:'Réviser, apprendre par cœur, les langues.',
   why:'Battements gamma (40 Hz) et bêta. La méta-analyse la plus citée trouve un effet sur la mémoire, mais les études restent inégales.',
@@ -48,6 +53,24 @@ const PL=[
    {id:'n5',name:'Feu de camp',desc:'Bois qui crépite sous les étoiles',scn:'feu',L:[{t:'fire',g:1},{t:'crickets',g:.9,far:1},{t:'wind',g:.12}]},
    {id:'n6',name:'Vent dans la neige',desc:'Rafales feutrées en montagne',scn:'neige',L:[{t:'wind',g:.9,howl:1},{t:'noise',c:'brown',g:.12}]}
   ]},
+ {id:'sport',name:'Sport et énergie',short:'Sport',c:'#ff8a6b',kind:'sport',ev:'Solide',goal:'Échauffement, cardio, fractionné ou gainage : un rythme régulier pour caler tes mouvements.',
+  why:'Une musique rythmée réduit la sensation d\'effort et rend l\'exercice plus agréable. Caler ses pas ou ses répétitions sur le tempo aide à tenir plus longtemps.',
+  tracks:[
+   {id:'sp1',name:'Échauffement',desc:'100 BPM, une montée en douceur',L:[{t:'beat',bpm:100,root:45,scale:'dorian',prog:[0,3,4,3],sw:.06,arpLp:1300,g:.9}]},
+   {id:'sp2',name:'Cardio',desc:'125 BPM, pour tenir l\'effort',L:[{t:'beat',bpm:125,root:43,scale:'minor',prog:[0,5,3,4],open:1,arpLp:1700,g:.9}]},
+   {id:'sp3',name:'Haute intensité',desc:'140 BPM, pour le fractionné',L:[{t:'beat',bpm:140,root:41,scale:'minor',prog:[0,5,6,4],h16:1,open:1,bass:'.xxx.xxx.xxx.xxx',arpLp:2200,bassLp:1200,g:.85}]},
+   {id:'sp4',name:'Gainage',desc:'Un temps par seconde, un tintement toutes les 10 s',L:[{t:'beat',bpm:120,root:45,scale:'dorian',prog:[0,3],kick:'x.......x.......',hat:'....x.......x...',clap:'-',bass:'......x.......x.',arp:'x...x...x...x...',tick10:1,arpLp:1100,g:.9}]}
+  ]},
+ {id:'medit',name:'Méditation et NSDR',short:'Méditation',c:'#b8cba6',kind:'medit',ev:'Bonne',goal:'Micro-sieste, repos profond guidé (NSDR) ou méditation : pour recharger la vigilance ou relâcher la pression.',
+  why:'Une sieste de 10 à 20 minutes restaure la vigilance sans laisser groggy ; la méditation diminue le stress. Une voix calme guide la séance et des bols tintent aux transitions.',
+  tracks:[
+   {id:'g1',name:'Micro-sieste',desc:'10 min · repos profond, réveil en douceur',gd:'ns10',L:NSDRL},
+   {id:'g2',name:'Repos profond (NSDR)',desc:'15 min · le corps, puis une longue détente',gd:'ns15',L:NSDRL},
+   {id:'g3',name:'Grande récupération',desc:'20 min · NSDR complet',gd:'ns20',L:NSDRL},
+   {id:'g4',name:'Ancrage sur le souffle',desc:'5 min · méditation guidée',gd:'md5',L:MEDL},
+   {id:'g5',name:'Scan corporel',desc:'10 min · méditation guidée',gd:'md10',L:MEDL},
+   {id:'g6',name:'Relâchement profond',desc:'15 min · contracter, puis relâcher',gd:'md15',L:MEDL}
+  ]},
  {id:'pause',name:'Pause',short:'Pause',c:'#6fd6c1',kind:'break',ev:'Bonne',goal:'Récupérer entre deux sessions.',
   why:'Respirer lentement, environ 6 fois par minute, calme le cœur. Les sons de nature reposent l\'attention mieux que le bruit de la ville.',
   tracks:[
@@ -78,7 +101,9 @@ const AMB=[
  {id:'fire',n:'Feu de bois',L:[{t:'fire',g:1}]},
  {id:'cafe',n:'Café',L:[{t:'cafe',g:1}]},
  {id:'brown',n:'Bruit brun',L:[{t:'noise',c:'brown',g:.5}]},
- {id:'pink',n:'Bruit rose',L:[{t:'noise',c:'pink',g:.3,lp:8000}]}
+ {id:'pink',n:'Bruit rose',L:[{t:'noise',c:'pink',g:.3,lp:8000}]},
+ {id:'green',n:'Bruit vert',L:[{t:'noise',c:'green',g:.45}]},
+ {id:'violet',n:'Bruit violet',L:[{t:'noise',c:'violet',g:.2,lp:9000}]}
 ];
 
 /* Mode nuit : sons préparés en fichier pour continuer écran éteint. */
@@ -87,6 +112,7 @@ const NUIT={
   {id:'pluie',n:'Pluie douce',L:[{t:'rain',g:.5},{t:'noise',c:'brown',g:.15}],lp:6000},
   {id:'brun',n:'Bruit brun',L:[{t:'noise',c:'brown',g:.6}]},
   {id:'rose',n:'Bruit rose étouffé',L:[{t:'noise',c:'pink',g:.45,lp:1600}]},
+  {id:'vert',n:'Bruit vert',L:[{t:'noise',c:'green',g:.5}]},
   {id:'ocean',n:'Océan la nuit',L:[{t:'waves',g:.8,per:13,far:1},{t:'noise',c:'brown',g:.2}]},
   {id:'ete',n:'Nuit d\'été',L:[{t:'crickets',g:.45,far:1},{t:'wind',g:.12},{t:'noise',c:'brown',g:.1}],lp:7000},
   {id:'feu',n:'Feu de cheminée',L:[{t:'fire',g:.8},{t:'noise',c:'brown',g:.1}]},
@@ -116,20 +142,34 @@ const EXO=[
 
 /* Noms des paysages (réglage « Paysage »). */
 const SCNN={focus:'Montagnes au couchant',agite:'Dunes dorées',memo:'Lac sous la lune',lect:'Pluie rose',crea:'Aurore boréale',pause:'Forêt de lumière',soir:'Océan de lune',
- orage:'Orage',aube:'Aube',mer:'Côte de granit rose',ete:'Nuit d\'été',feu:'Feu de camp',neige:'Neige',desert:'Voie lactée'};
+ orage:'Orage',aube:'Aube',mer:'Côte de granit rose',ete:'Nuit d\'été',feu:'Feu de camp',neige:'Neige',desert:'Voie lactée',
+ jour:'Collines au grand jour',sport:'Sommets au lever du jour',medit:'Étang dans la brume'};
 
-const LV={Solide:100,Bonne:75,'Modérée':50,'Préliminaire':25};
+/* Niveau de preuve ; g = groupe d'affichage (0 bien établi, 1 mitigé, 2 non prouvé). */
+const LV={Solide:100,Bonne:75,'Modérée':50,'Mitigé':35,'Préliminaire':25,'Non prouvé':6};
+const SCIG=[['Bien établi','Des effets mesurés dans de nombreuses études, souvent résumées par des méta-analyses.'],
+ ['Mitigé, subjectif ou préliminaire','Des résultats qui varient d\'une étude à l\'autre, peu d\'études, ou une affaire de goût.'],
+ ['Non prouvé','Aucune preuve sérieuse. Onde ne s\'en sert pas.']];
 const SCI=[
- {n:'Pas de paroles',lv:'Solide',e:'Les mots entendus gênent la lecture et la mémoire de travail, même quand on n\'y prête pas attention.',r:[['Salamé et Baddeley, 1982','Disruption of short-term memory by unattended speech'],['Perham et Currie, 2014','Does listening to preferred music improve reading comprehension performance']]},
- {n:'Pauses régulières',lv:'Solide',e:'Les micro-pauses redonnent de l\'énergie et réduisent la fatigue ; une courte coupure relance l\'attention. Bouger pendant la pause aide davantage que rester assis.',r:[['Albulescu et al., 2022','Give me a break! A systematic review and meta-analysis on the efficacy of micro-breaks'],['Ariga et Lleras, 2011','Brief and rare mental breaks keep you focused']]},
- {n:'Musique modulée en bêta',lv:'Bonne',e:'Une pulsation rapide du volume (16 Hz) améliore l\'attention soutenue, surtout chez les personnes qui ont du mal à se concentrer. Études financées en partie par Brain.fm.',r:[['Woods et al., 2024','Rapid modulation in music supports attention in listeners with attentional difficulties']]},
- {n:'Bruit brun ou rose',lv:'Bonne',e:'Petit effet positif sur l\'attention chez les personnes avec TDAH ; pas d\'effet net chez les autres.',r:[['Söderlund et al., 2007','Listen to the noise: noise is beneficial for cognitive performance in ADHD'],['Nigg et al., 2024','Meta-analysis: effects of white and pink noise in attention-deficit/hyperactivity disorder']]},
- {n:'Respiration lente',lv:'Bonne',e:'Respirer autour de 6 fois par minute augmente la variabilité cardiaque et diminue le stress.',r:[['Lehrer et Gevirtz, 2014','Heart rate variability biofeedback: how and why does it work'],['Zaccaro et al., 2018','How breath-control can change your life: a systematic review on psycho-physiological correlates of slow breathing']]},
- {n:'Sons de nature',lv:'Bonne',e:'Écouter la nature restaure l\'attention et accélère la récupération après un stress.',r:[['Van Hedger et al., 2019','Of cricket chirps and car horns: the effect of nature sounds on cognitive performance'],['Alvarsson et al., 2010','Stress recovery during exposure to nature sound and environmental noise']]},
- {n:'Bruit de fond modéré',lv:'Modérée',e:'Un niveau sonore moyen (environ 70 dB, un café) favorise la créativité ; plus fort, il la diminue.',r:[['Mehta, Zhu et Cheema, 2012','Is noise always bad? Exploring the effects of ambient noise on creative cognition']]},
- {n:'Battements binauraux et monauraux',lv:'Modérée',e:'Effets moyens sur la mémoire, l\'attention et l\'anxiété, mais résultats très variables d\'une étude à l\'autre. La version monaurale, qui marche sur enceintes, fait réagir le cerveau plus fortement que la binaurale.',r:[['Garcia-Argibay et al., 2019','Efficacy of binaural auditory beats in cognition, anxiety, and pain perception: a meta-analysis'],['Ingendoh et al., 2023','Binaural beats to entrain the brain? A systematic review of the effects of binaural beat stimulation on brain oscillatory activity'],['Schwarz et Taylor, 2005','Human auditory steady state responses to binaural and monaural beats']]},
- {n:'Stimulation 40 Hz',lv:'Préliminaire',e:'Améliore la mémoire chez la souris ; les essais chez l\'humain commencent à peine.',r:[['Martorell et al., 2019','Multi-sensory gamma stimulation ameliorates Alzheimer\'s-associated pathology and improves cognition']]},
- {n:'Bruit rose et sommeil',lv:'Préliminaire',e:'Des sons synchronisés avec le sommeil profond renforcent la mémoire. Un bruit continu n\'a pas le même effet démontré, mais il masque les bruits qui réveillent.',r:[['Ngo et al., 2013','Auditory closed-loop stimulation of the sleep slow oscillation enhances memory']]}
+ {g:0,n:'Pas de paroles',lv:'Solide',e:'Les mots entendus gênent la lecture et la mémoire de travail, même quand on n\'y prête pas attention.',r:[['Salamé et Baddeley, 1982','Disruption of short-term memory by unattended speech'],['Perham et Currie, 2014','Does listening to preferred music improve reading comprehension performance']]},
+ {g:0,n:'Pauses régulières',lv:'Solide',e:'Les micro-pauses redonnent de l\'énergie et réduisent la fatigue ; une courte coupure relance l\'attention. Bouger pendant la pause aide davantage que rester assis.',r:[['Albulescu et al., 2022','Give me a break! A systematic review and meta-analysis on the efficacy of micro-breaks'],['Ariga et Lleras, 2011','Brief and rare mental breaks keep you focused']]},
+ {g:0,n:'Micro-sieste et repos profond',lv:'Solide',e:'Une sieste de 10 à 20 minutes améliore la vigilance et les performances pendant une à trois heures, sans la lourdeur d\'une sieste plus longue. Le repos profond guidé (NSDR, yoga nidra) a été moins étudié, mais va dans le même sens pour la détente.',r:[['Brooks et Lack, 2006','A brief afternoon nap following nocturnal sleep restriction: which nap duration is most recuperative?'],['Dutheil et al., 2021','Effects of a short daytime nap on the cognitive performance: a systematic review and meta-analysis']]},
+ {g:0,n:'Musique rythmée et effort',lv:'Solide',e:'Sur plus de cent études, la musique réduit un peu l\'effort ressenti, améliore l\'humeur et les performances physiques. L\'effet grandit quand on cale ses mouvements sur le tempo, et avec une musique qu\'on aime : les rythmes générés ici agissent surtout par la cadence.',r:[['Terry et al., 2020','Effects of music in exercise and sport: a meta-analytic review'],['Karageorghis et Priest, 2012','Music in the exercise domain: a review and synthesis']]},
+ {g:0,n:'Musique modulée en bêta',lv:'Bonne',e:'Une pulsation rapide du volume (16 Hz) améliore l\'attention soutenue, surtout chez les personnes qui ont du mal à se concentrer. Études financées en partie par Brain.fm.',r:[['Woods et al., 2024','Rapid modulation in music supports attention in listeners with attentional difficulties']]},
+ {g:0,n:'Noter ses pensées parasites',lv:'Bonne',e:'Une tâche en suspens continue d\'occuper l\'esprit. Noter ce qu\'on fera plus tard libère l\'attention pour la tâche en cours, et écrire ce qui tourne dans la tête soulage la mémoire de travail.',r:[['Masicampo et Baumeister, 2011','Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals'],['Klein et Boals, 2001','Expressive writing can increase working memory capacity']]},
+ {g:0,n:'Juste 5 minutes pour démarrer',lv:'Bonne',e:'On repousse surtout les tâches qui paraissent pénibles ou floues. Rendre le premier pas tout petit, et décider précisément quand le faire, aide nettement à passer à l\'action. La « règle des 5 minutes » elle-même n\'a pas été testée telle quelle.',r:[['Steel, 2007','The nature of procrastination: a meta-analytic and theoretical review of quintessential self-regulatory failure'],['Gollwitzer et Sheeran, 2006','Implementation intentions and goal achievement: a meta-analysis of effects and processes']]},
+ {g:0,n:'Bruit brun ou rose',lv:'Bonne',e:'Petit effet positif sur l\'attention chez les personnes avec TDAH ; pas d\'effet net chez les autres.',r:[['Söderlund et al., 2007','Listen to the noise: noise is beneficial for cognitive performance in ADHD'],['Nigg et al., 2024','Meta-analysis: effects of white and pink noise in attention-deficit/hyperactivity disorder']]},
+ {g:0,n:'Respiration lente',lv:'Bonne',e:'Respirer autour de 6 fois par minute augmente la variabilité cardiaque et diminue le stress.',r:[['Lehrer et Gevirtz, 2014','Heart rate variability biofeedback: how and why does it work'],['Zaccaro et al., 2018','How breath-control can change your life: a systematic review on psycho-physiological correlates of slow breathing']]},
+ {g:0,n:'Méditation guidée',lv:'Bonne',e:'Les programmes de méditation réduisent un peu l\'anxiété et le stress. Une séance isolée détend sur le moment ; un effet durable demande une pratique régulière.',r:[['Goyal et al., 2014','Meditation programs for psychological stress and well-being: a systematic review and meta-analysis']]},
+ {g:0,n:'Sons de nature',lv:'Bonne',e:'Écouter la nature restaure l\'attention et accélère la récupération après un stress.',r:[['Van Hedger et al., 2019','Of cricket chirps and car horns: the effect of nature sounds on cognitive performance'],['Alvarsson et al., 2010','Stress recovery during exposure to nature sound and environmental noise']]},
+ {g:1,n:'Carillon de recentrage',lv:'Modérée',e:'L\'esprit vagabonde près de la moitié du temps. Un signal régulier qui invite à vérifier si l\'on est toujours sur sa tâche augmente le temps passé dessus, surtout dans des études avec des élèves qui ont du mal à se concentrer. Peu d\'études chez les adultes au travail.',r:[['Killingsworth et Gilbert, 2010','A wandering mind is an unhappy mind'],['Amato-Zech et al., 2006','Increasing on-task behavior in the classroom: extension of self-monitoring strategies']]},
+ {g:1,n:'Bruit de fond modéré',lv:'Modérée',e:'Un niveau sonore moyen (environ 70 dB, un café) favorise la créativité ; plus fort, il la diminue.',r:[['Mehta, Zhu et Cheema, 2012','Is noise always bad? Exploring the effects of ambient noise on creative cognition']]},
+ {g:1,n:'Battements binauraux et monauraux',lv:'Modérée',e:'Effets moyens sur la mémoire, l\'attention et l\'anxiété, mais résultats très variables d\'une étude à l\'autre. La version monaurale, qui marche sur enceintes, fait réagir le cerveau plus fortement que la binaurale.',r:[['Garcia-Argibay et al., 2019','Efficacy of binaural auditory beats in cognition, anxiety, and pain perception: a meta-analysis'],['Ingendoh et al., 2023','Binaural beats to entrain the brain? A systematic review of the effects of binaural beat stimulation on brain oscillatory activity'],['Schwarz et Taylor, 2005','Human auditory steady state responses to binaural and monaural beats']]},
+ {g:1,n:'Brun, rose, vert ou violet',lv:'Mitigé',e:'Le bruit rose est le plus étudié, mais aucune couleur n\'est meilleure qu\'une autre pour tout le monde : c\'est surtout une question de confort. Les noms « vert » et « violet » viennent des applications, pas de la recherche. Le bruit violet, riche en aigus, se garde à volume bas ; le réglage Chaleur du mixeur adoucit tous les bruits.',r:[['Nigg et al., 2024','Meta-analysis: effects of white and pink noise in attention-deficit/hyperactivity disorder']]},
+ {g:1,n:'Mouvement doux du son',lv:'Mitigé',e:'Certains trouvent un son qui bouge un peu plus vivant et moins lassant ; d\'autres le trouvent distrayant. Aucune étude ne montre d\'effet sur la concentration : c\'est une affaire de goût.',r:[]},
+ {g:1,n:'Stimulation 40 Hz',lv:'Préliminaire',e:'Améliore la mémoire chez la souris ; les essais chez l\'humain commencent à peine.',r:[['Martorell et al., 2019','Multi-sensory gamma stimulation ameliorates Alzheimer\'s-associated pathology and improves cognition']]},
+ {g:1,n:'Bruit rose et sommeil',lv:'Préliminaire',e:'Des sons synchronisés avec le sommeil profond renforcent la mémoire. Un bruit continu n\'a pas le même effet démontré, mais il masque les bruits qui réveillent.',r:[['Ngo et al., 2013','Auditory closed-loop stimulation of the sleep slow oscillation enhances memory']]},
+ {g:2,n:'Fréquences « miracles » (432, 528, 963 Hz)',lv:'Non prouvé',e:'Ces fréquences dites « Solfeggio » ou « de guérison » n\'ont aucun effet démontré par rapport à l\'accord habituel à 440 Hz. L\'étude la plus citée est une petite étude pilote de 33 personnes, qui ne permet pas de conclure. Onde ne les utilise pas.',r:[['Calamassi et Pomponi, 2019','Music tuned to 440 Hz versus 432 Hz and the health effects: a double-blind cross-over pilot study']]}
 ];
 const MODES={'25':[25,5],'50':[50,10],'90':[90,20],libre:null};
 const INT={douce:.55,moyenne:1,forte:1.45};

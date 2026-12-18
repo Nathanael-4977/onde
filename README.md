@@ -2,14 +2,33 @@
 
 Sons de concentration générés en direct dans le navigateur (Web Audio), sans fichier audio ni serveur.
 
-- Playlists : concentration profonde, esprit agité, mémoire, lecture, créativité, bruits de la nature, pause, détente du soir.
-- Minuteur Pomodoro (25/5, 50/10, 90/20 ou libre), objectif de session et bilan.
-- Pause active : yeux (20-20-20), nuque, épaules, respiration (cohérence cardiaque, carré, 4-7-8)…
-- Mixeur : ajoute pluie, feu, vagues, café… par-dessus le son, et enregistre tes mélanges.
-- Mode nuit : son pour s'endormir qui baisse doucement, réveil progressif avec lever de soleil.
-- Statistiques : minutes par jour, heures de concentration, sons préférés, objectifs, export CSV.
+- **Playlists** : concentration profonde, esprit agité (bruits brun, rose, vert, violet), mémoire, lecture, créativité, bruits de la nature, sport et énergie, méditation et NSDR, pause, détente du soir.
+- **Minuteur** Pomodoro (25/5, 50/10, 90/20 ou libre), objectif de session et bilan, carillon de recentrage (toutes les 10, 15 ou 20 min).
+- **Juste 5 minutes** : quand la motivation manque, 5 minutes sans pression ni objectif, puis on choisit de continuer ou non.
+- **Pensées** : touche T (ou bouton « Pensées ») pour noter une pensée qui distrait sans quitter sa tâche. Les notes reviennent au bilan de fin de session et dans un journal (à traiter, copier, effacer).
+- **Méditation et NSDR** : micro-siestes de 10, 15 ou 20 min et méditations de 5, 10 ou 15 min, guidées par une voix française (synthèse vocale du navigateur) ou par des bols seuls, avec réveil progressif.
+- **Sport et énergie** : rythmes à 100, 120, 125 et 140 BPM, sans minuteur.
+- **Pause active** : yeux (20-20-20), nuque, épaules, respiration (cohérence cardiaque, carré, 4-7-8)… Touche P pour respirer à tout moment.
+- **Mixeur** : ajoute pluie, feu, vagues, café… par-dessus le son, enregistre tes mélanges. Confort d'écoute : chaleur (adoucit les aigus des bruits) et mouvement doux (le vent, les vagues, les oiseaux glissent lentement d'une enceinte à l'autre).
+- **Mode nuit** : son pour s'endormir qui baisse doucement, réveil progressif avec lever de soleil.
+- **Paysages** : un par playlist, au hasard, ou selon l'heure de la journée (aube, journée, couchant, nuit).
+- **Statistiques** : minutes par jour, heures de concentration, sons préférés, objectifs, mur des réalisations.
+- **Tes données** : sauvegarde complète en .json (export, puis import en fusionnant ou en remplaçant), tableau des sessions en CSV.
 - Installable (PWA), plein écran, fonctionne hors ligne.
 
-Tout reste dans le navigateur (localStorage) : aucune donnée n'est envoyée.
+Raccourcis : Espace lecture/pause, S démarrer vite, T noter une pensée, P pause active, M couper le son, N son suivant, F plein écran, Échap fermer.
+
+Tout reste dans le navigateur (localStorage) : aucune donnée n'est envoyée. La voix des séances guidées est celle de l'appareil.
+
+## Fichiers
+
+- `js/donnees.js` : playlists, ambiances, paysages par playlist, fiches de la science.
+- `js/seances.js` : textes et déroulé des séances guidées.
+- `js/sons.js` : moteur audio (Web Audio).
+- `js/paysages.js` : paysages peints.
+- `js/app.js` : minuteur, interface, statistiques. Petit bus d'événements (`hook` / `emit`) pour les modules suivants.
+- `js/pensees.js`, `js/voix.js`, `js/sauvegarde.js` : journal des pensées, voix et séances guidées, sauvegarde et mur des réalisations.
+
+Le format de sauvegarde (`{app:'onde', format, exported, st}`) est versionné et pourra servir à une future synchronisation.
 
 Site : https://nathanael-4977.github.io/onde/

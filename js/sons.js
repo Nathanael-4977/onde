@@ -1,7 +1,7 @@
 /* Onde : moteur audio. Tout est synthétisé dans le navigateur, rien n'est téléchargé.
    A désigne le contexte audio en cours : le contexte en direct (AC), ou un contexte « hors ligne »
    quand on prépare un fichier son pour le mode nuit (renderLoop). */
-let AC=null,A=null,OFF=null,master=null,trkG=null,ana=null,bal=null,cur=null,streamOn=false;
+let AC=null,A=null,OFF=null,master=null,trkG=null,duckG=null,pauseG=null,muteG=null,ana=null,bal=null,cur=null,streamOn=false,MUTED=false,suspT=0;
 const NB={},RV={};
 const outEl=document.getElementById('out');
 
@@ -9,12 +9,15 @@ function ctx(){
  if(AC)return AC;
  AC=A=new (window.AudioContext||window.webkitAudioContext)();
  master=AC.createGain();master.channelCount=2;master.channelCountMode='explicit';master.channelInterpretation='speakers';setVol();
- trkG=AC.createGain();trkG.gain.value=st.mixT;trkG.connect(master);
+ /* Chaîne : son principal → mixeur → baisse pendant la voix → fondu lecture/pause ; ambiances → fondu lecture/pause.
+    Tout passe ensuite par le volume (master), puis par le muet progressif. Les carillons vont directement au volume. */
+ trkG=AC.createGain();trkG.gain.value=st.mixT;duckG=AC.createGain();pauseG=AC.createGain();pauseG.gain.value=0;muteG=AC.createGain();muteG.gain.value=MUTED?0:1;
+ trkG.connect(duckG);duckG.connect(pauseG);pauseG.connect(master);
  const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3;comp.attack.value=.02;comp.release.value=.4;
  const sp=AC.createChannelSplitter(2),mg=AC.createChannelMerger(2);bal=[AC.createGain(),AC.createGain()];
  sp.connect(bal[0],0);sp.connect(bal[1],1);bal[0].connect(mg,0,0);bal[1].connect(mg,0,1);setBal();
  ana=AC.createAnalyser();ana.fftSize=1024;ana.smoothingTimeConstant=.6;
- master.connect(comp);comp.connect(sp);mg.connect(ana);
+ master.connect(muteG);muteG.connect(comp);comp.connect(sp);mg.connect(ana);
  ana.connect(AC.destination);
  // Le son passe par un vrai lecteur audio : il continue mieux en arrière-plan et répond aux touches multimédia.
  try{
@@ -28,6 +31,13 @@ function ctx(){
 function setVol(){if(master)master.gain.setTargetAtTime(st.vol**2*2.2,AC.currentTime,.05)}
 function setBal(){if(!bal)return;const b=+st.bal,t=AC.currentTime;bal[0].gain.setTargetAtTime(b>0?1-b:1,t,.05);bal[1].gain.setTargetAtTime(b<0?1+b:1,t,.05)}
 function setTrk(){if(trkG)trkG.gain.setTargetAtTime(st.mixT,AC.currentTime,.1)}
+/* Fondus de 0,35 s : jamais de coupure sèche (lecture, pause, muet). */
+function rampTo(p,v,d=.35){const t=AC.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(v,t+d)}
+function audioOn(){ctx();clearTimeout(suspT);AC.resume();if(outEl.srcObject)outEl.play().catch(()=>{});rampTo(pauseG.gain,1)}
+function audioOff(ok){if(!AC)return;rampTo(pauseG.gain,0);clearTimeout(suspT);suspT=setTimeout(()=>{if(ok())AC.suspend()},420)}
+function setMute(m){MUTED=!!m;if(muteG)rampTo(muteG.gain,MUTED?0:1)}
+/* pendant que la voix parle, le son principal baisse un peu */
+function duck(on){if(duckG)duckG.gain.setTargetAtTime(on?.55:1,AC.currentTime,on?.25:.7)}
 
 /* Bruits : 4 boucles de longueurs différentes (14 à 26 s), chacune sans raccord audible.
    Chaque oreille entend les quatre mélangées : l'ensemble ne se répète qu'au bout de plusieurs heures,
@@ -42,6 +52,7 @@ function noiseBufs(c){
   for(let i=0;i<n+f;i++){
    const w=Math.random()*2-1;let v;
    if(c==='white')v=w*.4;
+   else if(c==='violet'){v=(w-last)*.28;last=w}
    else if(c==='pink'){b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;v=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}
    else{last=(last+.02*w)/1.02;v=last*3.5}
    raw[i]=v;
@@ -62,6 +73,9 @@ const P=v=>{const p=A.createStereoPanner();p.pan.value=v;return p};
 const chain=(...a)=>{for(let i=0;i<a.length-1;i++)a[i].connect(a[i+1]);return a[a.length-1]};
 const O=(L,type,f)=>{const o=A.createOscillator();o.type=type;o.frequency.value=f;o.start();L.s.push(o);return o};
 const N=(L,c)=>{
+ if(c==='green'){ // bruit vert : bruit rose dont les médiums (vers 500 Hz) ressortent, comme une cascade ou un ventilateur
+  const pk=F('peaking',500,.7);pk.gain.value=9;return chain(N(L,'pink'),F('highpass',90,.6),pk,F('lowpass',2800,.6));
+ }
  const m=A.createChannelMerger(2);
  noiseBufs(c).forEach((b,i)=>{const s=A.createBufferSource();s.buffer=b;s.loop=true;s.start(A.currentTime,Math.random()*b.duration);L.s.push(s);
   chain(s,G(.5)).connect(m,0,0);chain(s,G(i&1?-.5:.5)).connect(m,0,1)}); // gauche = a+b+c+d, droite = a-b+c-d : indépendants
@@ -79,7 +93,16 @@ function sched(L,fn,t0){
 }
 function env(t,dur,a,peak){const e=A.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(peak,t+a);e.gain.exponentialRampToValueAtTime(.0001,t+dur);return e}
 function shot(c,t,dur){const bs=noiseBufs(c),b=bs[Math.random()*bs.length|0],s=A.createBufferSource();s.buffer=b;s.start(t,Math.random()*Math.max(.1,b.duration-dur-.1),dur+.02);return s}
-function stopLs(Ls){Ls.forEach(L=>{L.dead=true;L.tm.forEach(clearInterval);L.s.forEach(s=>{try{s.stop()}catch(e){}})})}
+function stopLs(Ls){Ls.forEach(L=>{L.dead=true;L.tm.forEach(clearInterval);L.s.forEach(s=>{try{s.stop()}catch(e){}});MV.delete(L);if(L.wf)WARM.delete(L.wf)})}
+
+/* Chaleur : un passe-bas réglable sur les bruits de fond (pas sur la musique ni les cloches).
+   Mouvement doux : les ambiances glissent très lentement d'une enceinte à l'autre (cycles de 20 à 40 s). */
+const WARMT=new Set(['noise','rain','waves','stream','wind','fire','cafe','thunder']),MOVET=new Set(['wind','waves','birds','crickets','thunder','gulls']);
+const WARM=new Set(),MV=new Set();
+function warmHz(){const k=Math.max(0,Math.min(1,+st.warm||0));return Math.min(A.sampleRate*.45,18000*Math.pow(650/18000,k))}
+function setWarm(){if(!AC)return;const f=warmHz(),t=AC.currentTime;WARM.forEach(x=>x.frequency.setTargetAtTime(f,t,.08))}
+const moveOn=()=>!!st.move&&Math.abs(+st.bal||0)<.02; // jamais si l'équilibre gauche/droite a été réglé
+function setMove(){if(!AC)return;const on=moveOn(),t=AC.currentTime;MV.forEach(L=>L.mv.gain.setTargetAtTime(on?L.mva:0,t,.8))}
 
 const SC={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],lydian:[0,2,4,6,7,9,11],mixo:[0,2,4,5,7,9,10]};
 const PROG=[[0,5,3,4],[0,3,5,4],[0,4,5,3],[5,3,0,4],[0,2,3,5],[0,3,1,4],[0,5,2,3]];
@@ -219,6 +242,49 @@ const B={
    return t+cyc;
   },t0);
  },
+ /* Bourdon de méditation : quelques sinus accordés, étouffés, dont le volume respire très lentement */
+ drone(o,p,L){
+  const out=G(p.g*.8),f=F('lowpass',p.lp||650,.5);chain(f,out,o);
+  [[1,1],[1.5,.45],[2,.3],[3,.1]].forEach(([k,a])=>{chain(O(L,'sine',p.root*k),G(a),f);chain(O(L,'triangle',p.root*k*1.003),G(a*.25),f)});
+  chain(O(L,'sine',1/(p.per||12)),G(p.g*.2),out.gain);
+ },
+ /* Sport : boîte à rythmes douce. La grosse caisse ne s'arrête jamais, c'est le repère de cadence ;
+    les autres éléments entrent et sortent par blocs de 4 mesures pour garder l'élan.
+    kick, hat, clap, bass, arp : motifs de 16 doubles croches (x = un coup, . = rien). */
+ beat(o,p,L){
+  const out=G(p.g??1),rv=reverb(),pump=G(1);out.connect(o);chain(rv,G(.22),out);pump.connect(out);
+  const s16=60/p.bpm/4,sc=SC[p.scale||'minor'],prog=p.prog||[0,5,3,4],lp=p.arpLp||1500;
+  const nt=d=>p.root+sc[((d%7)+7)%7]+12*Math.floor(d/7);
+  const arpF=F('lowpass',lp,3);chain(arpF,pump);chain(arpF,G(.35),rv);
+  chain(O(L,'sine',1/(s16*16*16)),G(lp*.55),arpF.frequency); // le filtre de l'arpège s'ouvre et se ferme en 16 mesures
+  const K=p.kick||'x...x...x...x...',H=p.hat||'..x...x...x...x.',C=p.clap||'....x.......x...',BS=p.bass||'..x...x...x...x.',AR=p.arp||'x.x.x.x.x.x.x.x.';
+  const on=(m,i)=>m[i%m.length]==='x',tick=p.tick10?Math.round(10/s16):0;
+  const kick=(t,v)=>{const x=A.createOscillator();x.frequency.setValueAtTime(p.kf||125,t);x.frequency.exponentialRampToValueAtTime(44,t+.12);chain(x,F('lowpass',900,.7),env(t,.36,.002,v),out);x.start(t);x.stop(t+.4);
+   pump.gain.setValueAtTime(.4,t);pump.gain.setTargetAtTime(1,t+.02,s16*.9)}; // le reste se pousse un peu à chaque temps
+  const hat=(t,v,d)=>chain(shot('white',t,d+.02),F('highpass',7500,.7),env(t,d,.001,v),P(rnd(-.3,.3)),out);
+  const clap=(t,v)=>{[[0,.012,.6],[.012,.18,1]].forEach(([dt,d,k])=>chain(shot('white',t+dt,d+.02),F('bandpass',1500,1.1),env(t+dt,d,.001,v*k),out));chain(shot('white',t,.32),F('bandpass',1800,.8),env(t,.3,.002,v*.3),rv)};
+  const bass=(t,m,v)=>{const x=A.createOscillator(),f=F('lowpass',200,5);x.type='sawtooth';x.frequency.value=mtof(m);f.frequency.setValueAtTime(180,t);f.frequency.linearRampToValueAtTime(p.bassLp||900,t+.012);f.frequency.exponentialRampToValueAtTime(160,t+s16*1.8);chain(x,f,env(t,s16*1.9,.004,v),pump);x.start(t);x.stop(t+s16*2+.05)};
+  const pluck=(t,m,v)=>{const x=A.createOscillator();x.type='triangle';x.frequency.value=mtof(m);chain(x,env(t,.22,.003,v),P(rnd(-.35,.35)),arpF);x.start(t);x.stop(t+.25);const y=A.createOscillator();y.type='square';y.frequency.value=mtof(m)*1.002;chain(y,env(t,.12,.003,v*.22),arpF);y.start(t);y.stop(t+.15)};
+  const pad=(t,ms,d)=>{const f=F('lowpass',1100,.5),e=A.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(.016,t+.6);e.gain.setValueAtTime(.016,t+d-.4);e.gain.linearRampToValueAtTime(0,t+d+.4);chain(f,e,pump);e.connect(rv);
+   ms.forEach(m=>{for(const dt of[-8,8]){const x=A.createOscillator();x.type='sawtooth';x.frequency.value=mtof(m);x.detune.value=dt;x.connect(f);x.start(t);x.stop(t+d+.5)}})};
+  const ding=t=>[[1,.05],[2.01,.012]].forEach(([k,a])=>{const x=A.createOscillator();x.frequency.value=1320*k;chain(x,env(t,1.4,.004,a),out);x.start(t);x.stop(t+1.5)});
+  let n=0;
+  sched(L,t=>{
+   const s=n%16,bar=Math.floor(n/16),blk=Math.floor(bar/4)%8,deg=prog[Math.floor(bar/2)%prog.length];
+   // blocs : 0 rythme seul · 1 + basse · 2-3 + claps et arpège · 4-5 tout · 6 on respire (sans arpège) · 7 tout, roulement à la fin
+   if(on(K,s))kick(t,s%8===0?.9:.75);
+   if(on(H,s))hat(t,(s%4===2?.1:.06)*rnd(.8,1.1),p.open&&s%8===6?.16:.035);
+   else if(p.h16&&(blk===4||blk===5||blk===7))hat(t,.03*rnd(.7,1.1),.022);
+   if(blk>=2&&on(C,s))clap(t,.3);
+   if(p.clap!=='-'&&bar%32===31&&s>=12)clap(t,.08+.05*(s-12));
+   if(blk>=1&&on(BS,s))bass(t,nt(deg)-12,.17);
+   if(blk>=2&&blk!==6&&on(AR,s)){const ch=[0,2,4,7,4,2];pluck(t,nt(deg+ch[(n>>1)%ch.length])+24,.045)}
+   if(blk>=4&&s===0&&bar%2===0)pad(t,[nt(deg)+12,nt(deg+2)+12,nt(deg+4)+12],s16*32);
+   if(tick&&n&&n%tick===0)ding(t);
+   n++;
+   return t+s16*(p.sw?(s%2?1-p.sw:1+p.sw):1);
+  });
+ },
  music(o,p,L){
   const out=G(p.g??1);
   if(p.am&&!OFF){const am=G(1),lfo=O(L,'sine',p.am),lg=G(0);lfo.connect(lg);lg.connect(am.gain);L.am=am;L.lg=lg;L.amd=p.amd||.5;applyAM(L);chain(out,am,o)}else out.connect(o);
@@ -240,7 +306,11 @@ const B={
   });
  }
 };
-function layers(bus,list){return list.map(p=>{const L={s:[],tm:[]};try{B[p.t](bus,p,L)}catch(e){console.error(e)}return L})}
+function layers(bus,list){return list.map(p=>{const L={s:[],tm:[]};try{
+ let d=bus;
+ if(MOVET.has(p.t)&&!OFF){const pn=A.createStereoPanner();pn.connect(d);L.mva=rnd(.22,.34);const dp=G(moveOn()?L.mva:0);chain(O(L,'sine',1/rnd(20,40)),dp,pn.pan);L.mv=dp;MV.add(L);d=pn}
+ if(WARMT.has(p.t)){const f=F('lowpass',warmHz(),.7);f.connect(d);L.wf=f;if(!OFF)WARM.add(f);d=f}
+ B[p.t](d,p,L)}catch(e){console.error(e)}return L})}
 
 /* ---------- Lecture du son principal ---------- */
 function playTrack(tr,force){
@@ -261,14 +331,23 @@ function fadeOut(c,d=3){
  setTimeout(()=>{stopLs(c.Ls);c.bus.disconnect()},d*1000+300);
 }
 function bell(t,f,a,pan){const pn=P(pan);pn.connect(master);[[f,a],[f*2.76,a*.32],[f*5.4,a*.14],[f*.75,a*.55]].forEach(([fr,am])=>{const x=AC.createOscillator();x.frequency.value=fr;chain(x,env(t,4.5,.008,am),pn);x.start(t);x.stop(t+4.6)})}
-function chime(n=1,a=.22){if(!AC)return;for(let k=0;k<n;k++)bell(AC.currentTime+.05+k*1.1,528,a,0)}
+function chime(n=1,a=.22){if(!AC)return;for(let k=0;k<n;k++)bell(AC.currentTime+.05+k*1.1,523.25,a,0)}
+/* Bol chantant : attaque très douce, longue résonance. Pour le recentrage et les séances guidées. */
+function bowl(a=.06,f=196,t){
+ if(!AC)return;t=t??AC.currentTime+.03;
+ [[1,1,9],[1.0035,.55,9],[2.71,.32,6],[5.1,.11,3.6],[8.3,.045,2.2]].forEach(([k,am,d])=>{
+  const x=AC.createOscillator(),e=AC.createGain();x.frequency.value=f*k;
+  e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(a*am,t+.015);e.gain.exponentialRampToValueAtTime(.0001,t+d);
+  x.connect(e);e.connect(master);x.start(t);x.stop(t+d+.1)});
+}
+function bowls(n=1,a=.06,gap=2.4){if(!AC)return;for(let k=0;k<n;k++)bowl(a*(1+k*.12),196,AC.currentTime+.03+k*gap)}
 
 /* ---------- Ambiances du mixeur, par-dessus le son principal ---------- */
 const AMBL={};
 function ambSet(id,v){
  if(!AC)return;
  const g=v>0?v*v*1.4:0;let a=AMBL[id];
- if(!a&&g>0){const d=AMB.find(x=>x.id===id);if(!d)return;const bus=G(0);bus.connect(master);a=AMBL[id]={bus,Ls:layers(bus,d.L)}}
+ if(!a&&g>0){const d=AMB.find(x=>x.id===id);if(!d)return;const bus=G(0);bus.connect(pauseG);a=AMBL[id]={bus,Ls:layers(bus,d.L)}}
  if(!a)return;
  clearTimeout(a.kill);a.bus.gain.setTargetAtTime(g,AC.currentTime,.3);
  if(!g)a.kill=setTimeout(()=>{stopLs(a.Ls);a.bus.disconnect();delete AMBL[id]},2500);
