@@ -29,13 +29,16 @@ function setVol(){if(master)master.gain.setTargetAtTime(st.vol**2*2.2,AC.current
 function setBal(){if(!bal)return;const b=+st.bal,t=AC.currentTime;bal[0].gain.setTargetAtTime(b>0?1-b:1,t,.05);bal[1].gain.setTargetAtTime(b<0?1+b:1,t,.05)}
 function setTrk(){if(trkG)trkG.gain.setTargetAtTime(st.mixT,AC.currentTime,.1)}
 
-/* Bruits : 20 s calculées une fois, bouclées sans raccord audible */
-function noiseBuf(c){
- const sr=A.sampleRate,key=c+sr;
+/* Bruits : 4 boucles de longueurs différentes (14 à 26 s), chacune sans raccord audible.
+   Chaque oreille entend les quatre mélangées : l'ensemble ne se répète qu'au bout de plusieurs heures,
+   alors qu'une seule boucle de 20 s s'entendait revenir. */
+const NLEN=[14.3,17.9,22.1,26.3];
+function noiseBufs(c){
+ const sr=Math.min(A.sampleRate,32000),key=c+sr; // 32 kHz suffisent pour du bruit, et pèsent moins en mémoire
  if(NB[key])return NB[key];
- const n=sr*20|0,f=sr*2|0,buf=A.createBuffer(2,n,sr);
- for(let ch=0;ch<2;ch++){
-  const raw=new Float32Array(n+f);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,last=0;
+ return NB[key]=NLEN.map(sec=>{
+  const n=sr*sec|0,f=sr*1.5|0,buf=A.createBuffer(1,n,sr),raw=new Float32Array(n+f);
+  let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,last=0;
   for(let i=0;i<n+f;i++){
    const w=Math.random()*2-1;let v;
    if(c==='white')v=w*.4;
@@ -43,10 +46,10 @@ function noiseBuf(c){
    else{last=(last+.02*w)/1.02;v=last*3.5}
    raw[i]=v;
   }
-  const d=buf.getChannelData(ch);
+  const d=buf.getChannelData(0);
   for(let i=0;i<n;i++){if(i<f){const a=i/f;d[i]=raw[i]*Math.sqrt(a)+raw[n+i]*Math.sqrt(1-a)}else d[i]=raw[i]}
- }
- return NB[key]=buf;
+  return buf;
+ });
 }
 function reverb(){
  const sr=A.sampleRate;
@@ -58,7 +61,12 @@ const F=(type,f,Q=.7)=>{const x=A.createBiquadFilter();x.type=type;x.frequency.v
 const P=v=>{const p=A.createStereoPanner();p.pan.value=v;return p};
 const chain=(...a)=>{for(let i=0;i<a.length-1;i++)a[i].connect(a[i+1]);return a[a.length-1]};
 const O=(L,type,f)=>{const o=A.createOscillator();o.type=type;o.frequency.value=f;o.start();L.s.push(o);return o};
-const N=(L,c)=>{const s=A.createBufferSource();s.buffer=noiseBuf(c);s.loop=true;s.start(A.currentTime,Math.random()*16);L.s.push(s);return s};
+const N=(L,c)=>{
+ const m=A.createChannelMerger(2);
+ noiseBufs(c).forEach((b,i)=>{const s=A.createBufferSource();s.buffer=b;s.loop=true;s.start(A.currentTime,Math.random()*b.duration);L.s.push(s);
+  chain(s,G(.5)).connect(m,0,0);chain(s,G(i&1?-.5:.5)).connect(m,0,1)}); // gauche = a+b+c+d, droite = a-b+c-d : indépendants
+ return m;
+};
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const mtof=m=>440*2**((m-69)/12);
 /* Programme des événements (gouttes, oiseaux, accords…) 3 secondes à l'avance.
@@ -70,7 +78,7 @@ function sched(L,fn,t0){
  const go=()=>{if(L.dead)return;const h=AC.currentTime+3;while(t<h)t=fn(t)};go();L.tm.push(setInterval(go,400));
 }
 function env(t,dur,a,peak){const e=A.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(peak,t+a);e.gain.exponentialRampToValueAtTime(.0001,t+dur);return e}
-function shot(c,t,dur){const s=A.createBufferSource();s.buffer=noiseBuf(c);s.start(t,Math.random()*Math.max(.1,18-dur),dur+.02);return s}
+function shot(c,t,dur){const bs=noiseBufs(c),b=bs[Math.random()*bs.length|0],s=A.createBufferSource();s.buffer=b;s.start(t,Math.random()*Math.max(.1,b.duration-dur-.1),dur+.02);return s}
 function stopLs(Ls){Ls.forEach(L=>{L.dead=true;L.tm.forEach(clearInterval);L.s.forEach(s=>{try{s.stop()}catch(e){}})})}
 
 const SC={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],lydian:[0,2,4,6,7,9,11],mixo:[0,2,4,5,7,9,10]};

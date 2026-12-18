@@ -332,10 +332,10 @@ async function nightStart(){
   const wd=NUIT.reveil.find(x=>x.id===N.wsnd)||NUIT.reveil[0];
   const playA=!NI.quiet||(NI.wakeAt&&VOLOK);
   // D'abord le son pour s'endormir (il démarre aussitôt), puis le réveil en arrière-plan.
-  const ba=playA?await renderLoop(sd.L,120,{bal:st.bal,lp:sd.lp}):null;
+  const ba=playA?await renderLoop(sd.L,240,{bal:st.bal,lp:sd.lp}):null;
   if(!NI.on)return;
   if(ba){NI.ua=URL.createObjectURL(ba);nA.src=NI.ua;if(VOLOK)nA.volume=0;nA.play().catch(()=>{})}else nA.pause();
-  if(NI.wakeAt){const sid=NI.sid=(NI.sid||0)+1;renderLoop(wd.L,60,{bal:st.bal}).then(bw=>{
+  if(NI.wakeAt){const sid=NI.sid=(NI.sid||0)+1;renderLoop(wd.L,90,{bal:st.bal}).then(bw=>{
    if(!NI.on||NI.sid!==sid)return;
    NI.uw=URL.createObjectURL(bw);nW.src=NI.uw;if(VOLOK){nW.volume=0;nW.play().catch(()=>{})}else nW.pause()
   }).catch(e=>{console.error(e);toast('Le son du réveil n\'a pas pu être préparé.')})}else nW.pause();
