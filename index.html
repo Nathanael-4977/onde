@@ -55,6 +55,7 @@
     <div class="goalr" id="goalR"></div>
     <div class="ritr" id="ritR"><button type="button" class="gpill rit" id="ritB" aria-describedby="ritD" data-tip="Pas la motivation ? Lance juste 5 minutes, sans pression ni objectif. À la fin, tu choisis de continuer ou non."><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span>Juste 5 minutes</span><small>sans pression</small></button>
      <span class="vh" id="ritD">Quand tu n'as pas la motivation de commencer, lance juste 5 minutes sans pression. Le plus dur est de démarrer : à la fin, tu choisiras de continuer ou non.</span></div>
+    <div class="hiitr" id="hiitR" hidden><span class="lb">Effort / récupération</span><div class="seg sm" id="hiitSeg" role="group" aria-label="Durées du fractionné"><button data-v="30-15"><span class="hf">30 s / 15 s</span><span class="hs">30/15</span></button><button data-v="45-15"><span class="hf">45 s / 15 s</span><span class="hs">45/15</span></button><button data-v="20-10"><span class="hf">Tabata 20 / 10</span><span class="hs">Tabata</span></button></div></div>
    </div>
    <p class="note" id="stopL" hidden></p>
    <p class="note" id="muteL" hidden>Son coupé · touche M ou icône du volume pour le remettre</p>
@@ -119,13 +120,13 @@
     <p class="hint">Pratique sur une tablette ou une télé. L'écran ne se met pas en veille tant que le son joue.</p></div>
 
    <h3 class="mgh">Voix des séances guidées</h3>
-   <div><label class="lab" for="vxV">Voix</label><select id="vxV"></select><p class="hint" id="vxH"></p></div>
+   <div><label class="lab" for="vxV">Voix</label><select id="vxV"></select><p class="hint" id="vxH"></p><p class="hint vq" id="vxQ"></p></div>
    <div class="two">
     <div><label class="lab" for="vxVol">Volume de la voix</label><input type="range" id="vxVol" min="0.1" max="1" step="0.05"></div>
     <div><label class="lab" for="vxRate">Vitesse <small class="lv2" id="vxRateV"></small></label><input type="range" id="vxRate" min="0.65" max="1.1" step="0.01"></div>
    </div>
    <div class="row"><button class="gl soft" id="vxTest">Écouter la voix</button></div>
-   <label class="chk"><input type="checkbox" id="vxOff"> Bols seulement, sans voix</label>
+   <label class="chk"><input type="checkbox" id="vxOff"> Guide visuel et bols, sans voix</label>
 
    <h3 class="mgh kb">Raccourcis clavier</h3>
    <dl class="keys kb" data-keys></dl>

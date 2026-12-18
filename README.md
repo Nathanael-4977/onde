@@ -2,12 +2,12 @@
 
 Sons de concentration générés en direct dans le navigateur (Web Audio), sans fichier audio ni serveur.
 
-- **Playlists** : concentration profonde, esprit agité (bruits brun, rose, vert, violet), mémoire, lecture, créativité, bruits de la nature, sport et énergie, méditation et NSDR, pause, détente du soir.
+- **Playlists** : concentration profonde (dont nappes ambient et piano électrique), esprit agité (bruits brun, rose, vert, violet), mémoire, lecture (dont piano feutré), créativité, bruits de la nature, sport et énergie, méditation et NSDR, pause, détente du soir.
 - **Minuteur** Pomodoro (25/5, 50/10, 90/20 ou libre), objectif de session et bilan, carillon de recentrage (toutes les 10, 15 ou 20 min).
 - **Juste 5 minutes** : quand la motivation manque, 5 minutes sans pression ni objectif, puis on choisit de continuer ou non.
 - **Pensées** : touche T (ou bouton « Pensées ») pour noter une pensée qui distrait sans quitter sa tâche. Les notes reviennent au bilan de fin de session et dans un journal (à traiter, copier, effacer).
-- **Méditation et NSDR** : micro-siestes de 10, 15 ou 20 min et méditations de 5, 10 ou 15 min, guidées par une voix française (synthèse vocale du navigateur) ou par des bols seuls, avec réveil progressif.
-- **Sport et énergie** : rythmes à 100, 120, 125 et 140 BPM, sans minuteur.
+- **Méditation et NSDR** : micro-siestes de 10, 15 ou 20 min et méditations de 5, 10 ou 15 min, écrites pour débuter : consignes concrètes et fréquentes, respirations guidées, rappels doux pendant le repos, réveil progressif. Voix française la plus naturelle de l'appareil (synthèse vocale du navigateur), ou guide visuel et bols sans voix.
+- **Sport et énergie** : échauffement doux ou progressif (92 à 124 BPM), cardio, haute intensité, fractionné réglable (30/15, 45/15 ou Tabata 20/10, la musique change entre effort et récupération), gainage et retour au calme ; sans minuteur.
 - **Pause active** : yeux (20-20-20), nuque, épaules, respiration (cohérence cardiaque, carré, 4-7-8)… Touche P pour respirer à tout moment.
 - **Mixeur** : ajoute pluie, feu, vagues, café… par-dessus le son, enregistre tes mélanges. Confort d'écoute : chaleur (adoucit les aigus des bruits) et mouvement doux (le vent, les vagues, les oiseaux glissent lentement d'une enceinte à l'autre).
 - **Mode nuit** : son pour s'endormir qui baisse doucement, réveil progressif avec lever de soleil.

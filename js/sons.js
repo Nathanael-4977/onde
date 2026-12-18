@@ -116,6 +116,13 @@ function amRamp(L,k0,k1,secs){
  [[L.am.gain,d=>1-d/2],[L.lg.gain,d=>d/2]].forEach(([p,f])=>{p.cancelScheduledValues(t);p.setValueAtTime(f(D*k0),t);p.linearRampToValueAtTime(f(D*k1),t+Math.max(.05,secs))});
 }
 function applyAM(L){if(L.am)amRamp(L,L.amk??1,L.amk??1,.2)}
+/* Pulsation commune aux couches musicales : out → (modulation) → o. Pas de pulsation dans les fichiers du mode nuit. */
+function amWrap(out,o,p,L){
+ if(p.am&&!OFF){const am=G(1),lfo=O(L,'sine',p.am),lg=G(0);lfo.connect(lg);lg.connect(am.gain);L.am=am;L.lg=lg;L.amd=p.amd||.5;applyAM(L);chain(out,am,o)}
+ else out.connect(o);
+}
+/* Fractionné : réglage effort / repos, en secondes (voir HIIT dans js/donnees.js). */
+const hiitCfg=()=>HIIT[st.hiit]||HIIT['30-15'];
 
 const B={
  noise(o,p,L){let n=N(L,p.c);if(p.lp)n=chain(n,F('lowpass',p.lp,.5));chain(n,G(p.g),o)},
@@ -251,15 +258,24 @@ const B={
  /* Sport : boîte à rythmes douce. La grosse caisse ne s'arrête jamais, c'est le repère de cadence ;
     les autres éléments entrent et sortent par blocs de 4 mesures pour garder l'élan.
     kick, hat, clap, bass, arp : motifs de 16 doubles croches (x = un coup, . = rien). */
+ /* ramp:[de,à,secondes] : le tempo monte peu à peu (échauffement progressif).
+    hiit : fractionné ; pendant l'effort tout joue, pendant la récupération il ne reste qu'une nappe étouffée et un battement lent.
+    Trois tops annoncent l'effort, deux cloches claires le lancent, une cloche grave annonce la récupération.
+    padAlways : la nappe joue dès le début (retour au calme) ; tickEvery : un tintement doux toutes les n secondes ; kv : force de la grosse caisse. */
  beat(o,p,L){
-  const out=G(p.g??1),rv=reverb(),pump=G(1);out.connect(o);chain(rv,G(.22),out);pump.connect(out);
-  const s16=60/p.bpm/4,sc=SC[p.scale||'minor'],prog=p.prog||[0,5,3,4],lp=p.arpLp||1500;
+  const out=G(p.g??1),rv=reverb(),pump=G(1),hf=F('lowpass',18000,.5),hg=G(1);chain(out,hf,hg,o);chain(rv,G(.22),out);pump.connect(out);
+  const T0=A.currentTime,bpmAt=t=>p.ramp?p.ramp[0]+(p.ramp[1]-p.ramp[0])*Math.min(1,Math.max(0,t-T0)/p.ramp[2]):p.bpm;
+  let s16=60/bpmAt(T0)/4;
+  const sc=SC[p.scale||'minor'],prog=p.prog||[0,5,3,4],lp=p.arpLp||1500,kv=p.kv||1;
+  let HI=null,hEff=null,hCnt=0;
+  if(p.hiit){const[w,r]=hiitCfg();HI=L.hiit={t0:T0+8,w,r}} // 8 secondes pour se préparer
+  const hiitAt=t=>{const x=t-HI.t0;if(x<0)return{eff:false,left:-x};const c=HI.w+HI.r,k=x%c;return k<HI.w?{eff:true,left:HI.w-k}:{eff:false,left:c-k}};
   const nt=d=>p.root+sc[((d%7)+7)%7]+12*Math.floor(d/7);
   const arpF=F('lowpass',lp,3);chain(arpF,pump);chain(arpF,G(.35),rv);
   chain(O(L,'sine',1/(s16*16*16)),G(lp*.55),arpF.frequency); // le filtre de l'arpège s'ouvre et se ferme en 16 mesures
   const K=p.kick||'x...x...x...x...',H=p.hat||'..x...x...x...x.',C=p.clap||'....x.......x...',BS=p.bass||'..x...x...x...x.',AR=p.arp||'x.x.x.x.x.x.x.x.';
-  const on=(m,i)=>m[i%m.length]==='x',tick=p.tick10?Math.round(10/s16):0;
-  const kick=(t,v)=>{const x=A.createOscillator();x.frequency.setValueAtTime(p.kf||125,t);x.frequency.exponentialRampToValueAtTime(44,t+.12);chain(x,F('lowpass',900,.7),env(t,.36,.002,v),out);x.start(t);x.stop(t+.4);
+  const on=(m,i)=>m[i%m.length]==='x',tickS=p.tick10?10:p.tickEvery||0;let nextTick=tickS?T0+tickS:Infinity;
+  const kick=(t,v)=>{v*=kv;const x=A.createOscillator();x.frequency.setValueAtTime(p.kf||125,t);x.frequency.exponentialRampToValueAtTime(44,t+.12);chain(x,F('lowpass',900,.7),env(t,.36,.002,v),out);x.start(t);x.stop(t+.4);
    pump.gain.setValueAtTime(.4,t);pump.gain.setTargetAtTime(1,t+.02,s16*.9)}; // le reste se pousse un peu à chaque temps
   const hat=(t,v,d)=>chain(shot('white',t,d+.02),F('highpass',7500,.7),env(t,d,.001,v),P(rnd(-.3,.3)),out);
   const clap=(t,v)=>{[[0,.012,.6],[.012,.18,1]].forEach(([dt,d,k])=>chain(shot('white',t+dt,d+.02),F('bandpass',1500,1.1),env(t+dt,d,.001,v*k),out));chain(shot('white',t,.32),F('bandpass',1800,.8),env(t,.3,.002,v*.3),rv)};
@@ -267,11 +283,29 @@ const B={
   const pluck=(t,m,v)=>{const x=A.createOscillator();x.type='triangle';x.frequency.value=mtof(m);chain(x,env(t,.22,.003,v),P(rnd(-.35,.35)),arpF);x.start(t);x.stop(t+.25);const y=A.createOscillator();y.type='square';y.frequency.value=mtof(m)*1.002;chain(y,env(t,.12,.003,v*.22),arpF);y.start(t);y.stop(t+.15)};
   const pad=(t,ms,d)=>{const f=F('lowpass',1100,.5),e=A.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(.016,t+.6);e.gain.setValueAtTime(.016,t+d-.4);e.gain.linearRampToValueAtTime(0,t+d+.4);chain(f,e,pump);e.connect(rv);
    ms.forEach(m=>{for(const dt of[-8,8]){const x=A.createOscillator();x.type='sawtooth';x.frequency.value=mtof(m);x.detune.value=dt;x.connect(f);x.start(t);x.stop(t+d+.5)}})};
-  const ding=t=>[[1,.05],[2.01,.012]].forEach(([k,a])=>{const x=A.createOscillator();x.frequency.value=1320*k;chain(x,env(t,1.4,.004,a),out);x.start(t);x.stop(t+1.5)});
+  const ding=(t,f=1320,a=.05)=>[[1,a],[2.01,a*.24]].forEach(([k,am])=>{const x=A.createOscillator();x.frequency.value=f*k;chain(x,env(t,1.4,.004,am),o);x.start(t);x.stop(t+1.5)}); // hors du filtre : toujours net
+  const blip=t=>{const x=A.createOscillator();x.frequency.value=1050;chain(x,env(t,.12,.003,.05),o);x.start(t);x.stop(t+.15)};
   let n=0;
   sched(L,t=>{
-   const s=n%16,bar=Math.floor(n/16),blk=Math.floor(bar/4)%8,deg=prog[Math.floor(bar/2)%prog.length];
+   s16=60/bpmAt(t)/4;
+   const s=n%16,bar=Math.floor(n/16),deg=prog[Math.floor(bar/2)%prog.length];
    // blocs : 0 rythme seul · 1 + basse · 2-3 + claps et arpège · 4-5 tout · 6 on respire (sans arpège) · 7 tout, roulement à la fin
+   let blk=Math.floor(bar/4)%8;
+   if(HI){
+    const h=hiitAt(t);
+    if(h.eff!==hEff){ // changement d'étape : le son s'ouvre ou se referme en moins d'une seconde
+     hEff=h.eff;const ft=Math.max(t,A.currentTime);
+     hf.frequency.setTargetAtTime(h.eff?18000:650,ft,h.eff?.05:.25);hg.gain.setTargetAtTime(h.eff?1:.7,ft,.2);
+     if(h.eff){ding(t,1568,.06);ding(t+.18,1568,.05)}else if(t>HI.t0)ding(t,784,.06);
+    }
+    if(!h.eff){const c=Math.ceil(h.left);if(c<=3&&c>=1&&c!==hCnt){hCnt=c;blip(t)}}else hCnt=0;
+    if(!h.eff){ // récupération : un battement lent et la nappe
+     if(s===0)kick(t,.5);
+     if(s===0&&bar%2===0)pad(t,[nt(deg)+12,nt(deg+2)+12,nt(deg+4)+12],s16*32);
+     n++;return t+s16;
+    }
+    blk=5;
+   }
    if(on(K,s))kick(t,s%8===0?.9:.75);
    if(on(H,s))hat(t,(s%4===2?.1:.06)*rnd(.8,1.1),p.open&&s%8===6?.16:.035);
    else if(p.h16&&(blk===4||blk===5||blk===7))hat(t,.03*rnd(.7,1.1),.022);
@@ -279,15 +313,14 @@ const B={
    if(p.clap!=='-'&&bar%32===31&&s>=12)clap(t,.08+.05*(s-12));
    if(blk>=1&&on(BS,s))bass(t,nt(deg)-12,.17);
    if(blk>=2&&blk!==6&&on(AR,s)){const ch=[0,2,4,7,4,2];pluck(t,nt(deg+ch[(n>>1)%ch.length])+24,.045)}
-   if(blk>=4&&s===0&&bar%2===0)pad(t,[nt(deg)+12,nt(deg+2)+12,nt(deg+4)+12],s16*32);
-   if(tick&&n&&n%tick===0)ding(t);
+   if((blk>=4||p.padAlways)&&s===0&&bar%2===0)pad(t,[nt(deg)+12,nt(deg+2)+12,nt(deg+4)+12],s16*32);
+   if(t>=nextTick){ding(t,p.tickF||1320,p.tickA||.05);nextTick+=tickS}
    n++;
    return t+s16*(p.sw?(s%2?1-p.sw:1+p.sw):1);
   });
  },
  music(o,p,L){
-  const out=G(p.g??1);
-  if(p.am&&!OFF){const am=G(1),lfo=O(L,'sine',p.am),lg=G(0);lfo.connect(lg);lg.connect(am.gain);L.am=am;L.lg=lg;L.amd=p.amd||.5;applyAM(L);chain(out,am,o)}else out.connect(o);
+  const out=G(p.g??1);amWrap(out,o,p,L);
   const bus=G(1),rv=reverb();chain(bus,G(.75),out);chain(bus,rv,G(.6),out);
   const beat=60/p.bpm,cl=beat*8,sc=SC[p.scale],T=TB[p.timbre];
   const pb=G(1),dl=A.createDelay(2),fb=G(.32);dl.delayTime.value=beat*.75;pb.connect(bus);chain(pb,dl,fb,dl);chain(dl,G(.45),rv);
@@ -302,6 +335,65 @@ const B={
    ch.forEach(m=>pad(m,t,cl,T.pv,T.w,T.lp));
    pad(nt(d)-12,t,cl,.07,'sine',400);
    for(let i=0;i<16;i++)if(Math.random()<p.pluck*.3){const k=[0,2,4,7,9,11][Math.random()*6|0];pluck(nt(d+k)+12,t+i*beat/2+rnd(0,.02))}
+   return t+cl;
+  });
+ },
+ /* Nappes ambient : de longs accords qui se fondent l'un dans l'autre, un filtre qui respire lentement,
+    un bourdon grave et, parfois, un reflet aigu. Pas de notes détachées : rien n'accroche l'oreille. */
+ ambient(o,p,L){
+  const out=G(p.g??1);amWrap(out,o,p,L);
+  const bus=G(1),rv=reverb(),lpv=p.lp||900,lp=F('lowpass',lpv,.6);chain(bus,lp,G(.7),out);chain(lp,rv,G(.8),out);
+  chain(O(L,'sine',1/(p.fper||23)),G(lpv*.45),lp.frequency); // le filtre s'ouvre et se referme en une vingtaine de secondes
+  const sc=SC[p.scale||'major'],cl=p.cl||14,pv=p.pv||.02,nt=d=>p.root+sc[((d%7)+7)%7]+12*Math.floor(d/7);
+  let prog=PROG[Math.random()*PROG.length|0],ci=0;
+  const voice=(m,t,d,v,w,pan)=>{
+   const e=A.createGain(),rel=cl*.5;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+d*.4);e.gain.setValueAtTime(v,t+d*.75);e.gain.linearRampToValueAtTime(0,t+d+rel);chain(e,P(pan),bus);
+   for(const dt of[-9,9]){const x=A.createOscillator();x.type=w;x.frequency.value=mtof(m);x.detune.value=dt+rnd(-3,3);x.connect(e);x.start(t);x.stop(t+d+rel+.1)}
+  };
+  sched(L,t=>{
+   if(ci&&ci%8===0&&Math.random()<.5)prog=PROG[Math.random()*PROG.length|0];
+   const d=prog[ci++%prog.length];
+   [d,d+2,d+4,d+6].forEach((k,i)=>voice(nt(k),t,cl,pv,'sawtooth',[-.4,.25,-.15,.4][i]));
+   voice(nt(d)-12,t,cl,pv*2.2,'sine',0);
+   if(Math.random()<.6)voice(nt(d+4)+12,t+cl*.3,cl*.6,pv*.5,'triangle',rnd(-.5,.5));
+   return t+cl;
+  });
+ },
+ /* Piano feutré (k:'felt') ou piano électrique type Rhodes (k:'rhodes') : des accords posés doucement,
+    égrenés comme à la main, et quelques notes rares, toujours prises dans l'accord : pas de mélodie qui accroche. */
+ keys(o,p,L){
+  const out=G(p.g??1);amWrap(out,o,p,L);
+  const bus=G(1),rv=reverb(),rh=p.k==='rhodes';
+  if(rh){const tr=G(1);chain(O(L,'sine',p.trem||4.2),G(.12),tr.gain);chain(bus,tr,out);chain(tr,rv,G(.45),out)} // léger trémolo du Rhodes
+  else{const f=F('lowpass',p.lp||1500,.5);chain(bus,f,out);chain(f,rv,G(.6),out)} // le feutre étouffe les aigus
+  const beat=60/p.bpm,cl=beat*8,sc=SC[p.scale||'major'],nt=d=>p.root+sc[((d%7)+7)%7]+12*Math.floor(d/7);
+  let prog=PROG[Math.random()*PROG.length|0],ci=0;
+  const bedF=F('lowpass',700,.5),bv=p.bed??.01;bedF.connect(bus);
+  const bed=(d,t)=>[d,d+2,d+4].forEach((k,i)=>{ // une nappe très douce sous les notes, qui donne du corps
+   const e=A.createGain(),x=A.createOscillator();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(bv,t+2);e.gain.setValueAtTime(bv,t+cl-.5);e.gain.linearRampToValueAtTime(0,t+cl+2);chain(e,bedF);
+   x.type='triangle';x.frequency.value=mtof(nt(k)-(i?0:12));x.detune.value=rnd(-6,6);x.connect(e);x.start(t);x.stop(t+cl+2.1);
+  });
+  const note=(m,t,v)=>{
+   const f=mtof(m),dur=Math.max(1.6,(rh?5:4)*Math.pow(220/f,.35)),pn=P(rnd(-.35,.35));pn.connect(bus);
+   if(rh){ // modulation de fréquence : une attaque un peu brillante qui s'arrondit
+    const c=A.createOscillator(),md=A.createOscillator(),mg=A.createGain();c.frequency.value=f;md.frequency.value=f;
+    mg.gain.setValueAtTime(f*1.6,t);mg.gain.exponentialRampToValueAtTime(f*.12,t+.9);md.connect(mg);mg.connect(c.frequency);
+    chain(c,env(t,dur,.006,v),pn);c.start(t);c.stop(t+dur+.1);md.start(t);md.stop(t+dur+.1);
+    const ti=A.createOscillator();ti.frequency.value=f*7.02;chain(ti,env(t,.3,.002,v*.05),pn);ti.start(t);ti.stop(t+.35);
+   }else{
+    const x=A.createOscillator();x.type='triangle';x.frequency.value=f;chain(x,env(t,dur,.012,v),pn);x.start(t);x.stop(t+dur+.1);
+    const y=A.createOscillator();y.frequency.value=f*2.003;chain(y,env(t,dur*.5,.01,v*.18),pn);y.start(t);y.stop(t+dur*.5+.1);
+    chain(shot('pink',t,.05),F('bandpass',Math.min(4000,f*3),1.2),env(t,.04,.002,v*.25),pn); // le marteau feutré
+   }
+  };
+  sched(L,t=>{
+   if(ci&&ci%8===0&&Math.random()<.5)prog=PROG[Math.random()*PROG.length|0];
+   const d=prog[ci++%prog.length];
+   if(bv)bed(d,t);
+   note(nt(d)-12,t,.1);
+   [d+2,d+4,d+6].forEach((k,i)=>note(nt(k),t+.04+i*rnd(.03,.08),.055));
+   if(Math.random()<.5)[d+2,d+4].forEach((k,i)=>note(nt(k),t+beat*4+i*.05,.035));
+   for(let i=1;i<8;i++)if(Math.random()<(p.sp||.16)){const k=[0,2,4,7][Math.random()*4|0];note(nt(d+k)+12,t+i*beat+rnd(0,.03),.03)}
    return t+cl;
   });
  }

@@ -11,7 +11,9 @@ const PL=[
   tracks:[
    {id:'f1',name:'Flux bêta',desc:'Nappes chaudes, pulsation 16 Hz',L:[{t:'music',root:50,scale:'dorian',bpm:62,timbre:'warm',am:16,pluck:.45,g:1.6},{t:'noise',c:'brown',g:.07}]},
    {id:'f2',name:'Granit rose',desc:'Plus sombre et lent, 14 Hz',L:[{t:'music',root:45,scale:'minor',bpm:54,timbre:'soft',am:14,pluck:.3},{t:'waves',g:.18,per:11}]},
-   {id:'f3',name:'Atelier sous la pluie',desc:'Notes de verre et pluie, 16 Hz',L:[{t:'music',root:53,scale:'lydian',bpm:70,timbre:'glass',am:16,pluck:.75},{t:'rain',g:.22}]}
+   {id:'f3',name:'Atelier sous la pluie',desc:'Notes de verre et pluie, 16 Hz',L:[{t:'music',root:53,scale:'lydian',bpm:70,timbre:'glass',am:16,pluck:.75},{t:'rain',g:.22}]},
+   {id:'f4',name:'Nappes ambrées',desc:'Longs accords qui se fondent, 16 Hz',L:[{t:'ambient',root:48,scale:'dorian',cl:14,lp:1000,am:16,g:4},{t:'noise',c:'brown',g:.05}]},
+   {id:'f5',name:'Rhodes en orbite',desc:'Piano électrique feutré, 14 Hz',L:[{t:'keys',k:'rhodes',root:52,scale:'mixo',bpm:64,am:14,amd:.4,g:4},{t:'noise',c:'pink',g:.04,lp:3000}]}
   ]},
  {id:'agite',name:'Esprit agité',short:'Esprit agité',c:'#f2c14e',kind:'work',ev:'Bonne',goal:'Quand tu décroches sans cesse : fatigue, bruit autour, TDAH.',
   why:'Un bruit régulier masque les distractions. Chez les personnes qui ont du mal à se concentrer, il améliore légèrement l\'attention.',
@@ -34,14 +36,17 @@ const PL=[
   tracks:[
    {id:'l1',name:'Pluie douce',desc:'Pluie fine sur le toit',L:[{t:'rain',g:.6},{t:'noise',c:'brown',g:.1}]},
    {id:'l2',name:'Feu de bois',desc:'Crépitements et braises',L:[{t:'fire',g:1}]},
-   {id:'l3',name:'Bibliothèque',desc:'Souffle feutré, piano lointain',L:[{t:'noise',c:'pink',g:.3,lp:2200},{t:'music',root:55,scale:'major',bpm:50,timbre:'glass',am:0,pluck:.2,g:.55}]}
+   {id:'l3',name:'Bibliothèque',desc:'Souffle feutré, piano lointain',L:[{t:'noise',c:'pink',g:.3,lp:2200},{t:'music',root:55,scale:'major',bpm:50,timbre:'glass',am:0,pluck:.2,g:.55}]},
+   {id:'l4',name:'Piano feutré',desc:'Accords doux et pluie fine',L:[{t:'keys',k:'felt',root:55,scale:'major',bpm:52,sp:.14,lp:1400,g:3},{t:'rain',g:.18}]}
   ]},
  {id:'crea',name:'Créativité',short:'Créativité',c:'#c9a7ff',kind:'work',ev:'Modérée',goal:'Chercher des idées, dessiner, brainstormer.',
   why:'Un fond sonore modéré, comme dans un café, favorise la pensée abstraite. Les ondes alpha accompagnent la rêverie créative.',
   tracks:[
    {id:'c1',name:'Alpha 10 Hz',desc:'Battement et nappes claires',bin:1,L:[{t:'bin',car:210,beat:10,g:.08},{t:'music',root:50,scale:'lydian',bpm:56,timbre:'soft',am:0,pluck:.4,g:.6}]},
    {id:'c2',name:'Rumeur de café',desc:'Brouhaha moyen et tasses',L:[{t:'cafe',g:1}]},
-   {id:'c3',name:'Océan',desc:'Vagues qui vont et viennent',L:[{t:'waves',g:.85,per:9}]}
+   {id:'c3',name:'Océan',desc:'Vagues qui vont et viennent',L:[{t:'waves',g:.85,per:9}]},
+   {id:'c4',name:'Rhodes du soir',desc:'Piano électrique et accords rêveurs',L:[{t:'keys',k:'rhodes',root:50,scale:'lydian',bpm:58,sp:.12,g:3.2},{t:'noise',c:'brown',g:.06}]},
+   {id:'c5',name:'Nappes boréales',desc:'Accords lumineux et vagues lointaines',L:[{t:'ambient',root:50,scale:'lydian',cl:16,lp:1200,g:3.2},{t:'waves',g:.3,per:13,far:1}]}
   ]},
  {id:'nature',name:'Bruits de la nature',short:'Nature',c:'#9fd46e',kind:'nature',scn:'aube',ev:'Bonne',goal:'Pluie, orage, forêt, mer ou feu de camp, pour travailler comme pour la pause.',
   why:'Les sons naturels reposent l\'attention et aident à récupérer après un stress, mieux que les bruits de la ville.',
@@ -51,15 +56,19 @@ const PL=[
    {id:'n3',name:'Bord de mer',desc:'Vagues, vent du large et goélands',scn:'mer',L:[{t:'waves',g:.95,per:9},{t:'wind',g:.22},{t:'gulls',g:.5}]},
    {id:'n4',name:'Nuit d\'été',desc:'Grillons et brise tiède',scn:'ete',L:[{t:'crickets',g:3},{t:'wind',g:.3},{t:'noise',c:'brown',g:.1}]},
    {id:'n5',name:'Feu de camp',desc:'Bois qui crépite sous les étoiles',scn:'feu',L:[{t:'fire',g:1},{t:'crickets',g:.9,far:1},{t:'wind',g:.12}]},
-   {id:'n6',name:'Vent dans la neige',desc:'Rafales feutrées en montagne',scn:'neige',L:[{t:'wind',g:.9,howl:1},{t:'noise',c:'brown',g:.12}]}
+   {id:'n6',name:'Vent dans la neige',desc:'Rafales feutrées en montagne',scn:'neige',L:[{t:'wind',g:.9,howl:1},{t:'noise',c:'brown',g:.12}]},
+   {id:'n7',name:'Clairière ambrée',desc:'Nappe douce, oiseaux et ruisseau',scn:'aube',L:[{t:'ambient',root:45,scale:'major',cl:16,lp:800,pv:.016,g:3},{t:'birds',g:.35},{t:'stream',g:1}]}
   ]},
- {id:'sport',name:'Sport et énergie',short:'Sport',c:'#ff8a6b',kind:'sport',ev:'Solide',goal:'Échauffement, cardio, fractionné ou gainage : un rythme régulier pour caler tes mouvements.',
+ {id:'sport',name:'Sport et énergie',short:'Sport',c:'#ff8a6b',kind:'sport',ev:'Solide',goal:'Échauffement, cardio, fractionné réglable, gainage et retour au calme : un rythme régulier pour caler tes mouvements.',
   why:'Une musique rythmée réduit la sensation d\'effort et rend l\'exercice plus agréable. Caler ses pas ou ses répétitions sur le tempo aide à tenir plus longtemps.',
   tracks:[
-   {id:'sp1',name:'Échauffement',desc:'100 BPM, une montée en douceur',L:[{t:'beat',bpm:100,root:45,scale:'dorian',prog:[0,3,4,3],sw:.06,arpLp:1300,g:.9}]},
+   {id:'sp1',name:'Échauffement doux',desc:'100 BPM, une montée en douceur',L:[{t:'beat',bpm:100,root:45,scale:'dorian',prog:[0,3,4,3],sw:.06,arpLp:1300,g:.9}]},
+   {id:'sp6',name:'Échauffement progressif',desc:'De 92 à 124 BPM en 7 minutes',L:[{t:'beat',ramp:[92,124,420],root:45,scale:'dorian',prog:[0,3,4,3],arpLp:1400,g:.9}]},
    {id:'sp2',name:'Cardio',desc:'125 BPM, pour tenir l\'effort',L:[{t:'beat',bpm:125,root:43,scale:'minor',prog:[0,5,3,4],open:1,arpLp:1700,g:.9}]},
    {id:'sp3',name:'Haute intensité',desc:'140 BPM, pour le fractionné',L:[{t:'beat',bpm:140,root:41,scale:'minor',prog:[0,5,6,4],h16:1,open:1,bass:'.xxx.xxx.xxx.xxx',arpLp:2200,bassLp:1200,g:.85}]},
-   {id:'sp4',name:'Gainage',desc:'Un temps par seconde, un tintement toutes les 10 s',L:[{t:'beat',bpm:120,root:45,scale:'dorian',prog:[0,3],kick:'x.......x.......',hat:'....x.......x...',clap:'-',bass:'......x.......x.',arp:'x...x...x...x...',tick10:1,arpLp:1100,g:.9}]}
+   {id:'sp5',name:'Fractionné',desc:'Effort et récupération réglables : 30/15, 45/15 ou Tabata',L:[{t:'beat',bpm:132,root:43,scale:'minor',prog:[0,5,3,4],hiit:1,open:1,h16:1,arpLp:2000,bassLp:1100,g:.85}]},
+   {id:'sp4',name:'Gainage',desc:'Un temps par seconde, un tintement toutes les 10 s',L:[{t:'beat',bpm:120,root:45,scale:'dorian',prog:[0,3],kick:'x.......x.......',hat:'....x.......x...',clap:'-',bass:'......x.......x.',arp:'x...x...x...x...',tick10:1,arpLp:1100,g:.9}]},
+   {id:'sp7',name:'Retour au calme',desc:'84 BPM pour les étirements, une cloche toutes les 30 s',L:[{t:'beat',bpm:84,root:45,scale:'major',prog:[0,4,5,3],kick:'x...............',hat:'-',clap:'-',bass:'x.......x.......',arp:'x.....x.....x...',padAlways:1,tickEvery:30,tickF:880,tickA:.045,kv:.55,arpLp:900,g:1.6},{t:'waves',g:.2,per:12,far:1}]}
   ]},
  {id:'medit',name:'Méditation et NSDR',short:'Méditation',c:'#b8cba6',kind:'medit',ev:'Bonne',goal:'Micro-sieste, repos profond guidé (NSDR) ou méditation : pour recharger la vigilance ou relâcher la pression.',
   why:'Une sieste de 10 à 20 minutes restaure la vigilance sans laisser groggy ; la méditation diminue le stress. Une voix calme guide la séance et des bols tintent aux transitions.',
@@ -172,4 +181,6 @@ const SCI=[
  {g:2,n:'Fréquences « miracles » (432, 528, 963 Hz)',lv:'Non prouvé',e:'Ces fréquences dites « Solfeggio » ou « de guérison » n\'ont aucun effet démontré par rapport à l\'accord habituel à 440 Hz. L\'étude la plus citée est une petite étude pilote de 33 personnes, qui ne permet pas de conclure. Onde ne les utilise pas.',r:[['Calamassi et Pomponi, 2019','Music tuned to 440 Hz versus 432 Hz and the health effects: a double-blind cross-over pilot study']]}
 ];
 const MODES={'25':[25,5],'50':[50,10],'90':[90,20],libre:null};
+/* Fractionné : secondes d'effort et de récupération */
+const HIIT={'30-15':[30,15],'45-15':[45,15],'20-10':[20,10]};
 const INT={douce:.55,moyenne:1,forte:1.45};

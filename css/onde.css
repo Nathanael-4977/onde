@@ -277,8 +277,15 @@ footer p{max-width:80ch}
 
 /* --- séance guidée : le texte dit par la voix, en sous-titre --- */
 .gcap{margin:0;max-width:min(560px,90vw);min-height:3em;text-align:center;color:#ffffffdb;font-size:1rem;line-height:1.5;text-shadow:0 1px 10px #000c}
-.gcap.in{animation:capin 1.4s ease-out}
-@keyframes capin{from{opacity:0}to{opacity:1}}
+.gcap{transition:opacity .65s ease}
+.gcap.fade{opacity:0}
+.stage.gdv .gcap{font-size:1.12rem;color:#fffffff0;max-width:min(600px,92vw)} /* guide visuel, sans voix */
+.hiitr{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;padding:6px 8px 6px 16px;border-radius:99px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid #ffffff22}
+.hiitr .lb{font-size:.88rem;font-weight:600;color:#ffffffc8}
+.hint.vq{font-size:.85rem}
+.hiitr .seg.sm{margin-left:0}
+.hiitr .hs{display:none}
+@media(max-width:520px){.hiitr{border-radius:22px;padding:8px 10px}.hiitr .lb{width:100%;text-align:center}.hiitr .hf{display:none}.hiitr .hs{display:inline}}
 
 /* --- carillon de recentrage : le cadran pulse une fois, doucement --- */
 .dial.rf .disc{animation:rfp 2.8s ease-in-out}

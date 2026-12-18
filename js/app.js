@@ -15,12 +15,12 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- État, gardé sur cet appareil ---------- */
 /* v : version du format des données (pour les migrations, et une future synchronisation). */
-const SCHEMA=2;
+const SCHEMA=3; // 3 : vitesse de voix par défaut plus posée, réglage du fractionné
 const NIGHT0={snd:'pluie',fade:30,al:true,time:'07:00',wsnd:'aube',ramp:20,keep:false,vol:.5};
-const VOICE0={uri:'',vol:.9,rate:.85,off:false};
+const VOICE0={uri:'',vol:.9,rate:.88,off:false};
 const DEF=()=>({v:SCHEMA,vol:.6,int:'moyenne',mode:'50',work:'f1',brk:'p1',day:today(),n:0,min:0,out:'sp',bal:0,stop:0,long:true,hist:{},last:{},
  amb:{},mixT:1,mixes:[],ses:[],land:'auto',evo:true,act:true,wl:false,exo:-1,goal:'',sv:'7',night:{...NIGHT0},
- notes:[],psF:'todo',rf:0,warm:0,move:false,voice:{...VOICE0},wallF:'all'});
+ notes:[],psF:'todo',rf:0,warm:0,move:false,voice:{...VOICE0},wallF:'all',hiit:'30-15'});
 let st=DEF();
 const KEY='onde-v1';
 const SESMAX=4000;
@@ -46,7 +46,9 @@ function fix(){
  for(const k of['mixes','ses'])if(!Array.isArray(st[k]))st[k]=[];
  st.night=Object.assign({},NIGHT0,st.night||{});
  st.voice=Object.assign({},VOICE0,st.voice&&typeof st.voice==='object'?st.voice:{});
- st.voice.vol=Math.max(0,Math.min(1,+st.voice.vol||0));st.voice.rate=Math.max(.6,Math.min(1.15,+st.voice.rate||.85));st.voice.off=!!st.voice.off;if(typeof st.voice.uri!=='string')st.voice.uri='';
+ st.voice.vol=Math.max(0,Math.min(1,+st.voice.vol||0));st.voice.rate=Math.max(.6,Math.min(1.15,+st.voice.rate||VOICE0.rate));st.voice.off=!!st.voice.off;if(typeof st.voice.uri!=='string')st.voice.uri='';
+ if((+st.v||1)<3&&st.voice.rate===.85)st.voice.rate=VOICE0.rate; // ancienne valeur par défaut, jamais modifiée
+ if(!HIIT[st.hiit])st.hiit='30-15';
  if(!Array.isArray(st.notes))st.notes=[];
  st.notes=st.notes.filter(n=>n&&typeof n.text==='string'&&n.text.trim()).map(n=>({id:String(n.id||uid()),t:+n.t||Date.now(),text:n.text.slice(0,500),goal:typeof n.goal==='string'?n.goal:'',sid:String(n.sid||''),done:!!n.done}));
  st.rf=[0,10,15,20].includes(+st.rf)?+st.rf:0;
@@ -152,7 +154,7 @@ function nextPhase(auto){
  if(run.on){ctx();playTrack(phaseTrack())}
  ui();
 }
-function resetTimer(){spCancel();logLibre();if(run.started)run.sid=uid();run.rfN=0;ACT.forced=false;run.big=false;run.phase='work';run.left=phaseLen();run.acc=0;run.logged=0;run.t0=Date.now();run.wound=false;if(run.on&&TM())run.endAt=Date.now()+run.left;actReset()}
+function resetTimer(){spCancel();logLibre();if(run.started)run.sid=uid();run.rfN=0;ACT.forced=false;run.big=false;run.phase='work';run.left=phaseLen();run.acc=0;run.logged=0;run.t0=Date.now();run.wound=false;if(run.on&&TM())run.endAt=Date.now()+run.left;else if(!run.on)run.started=false;actReset()} // à l'arrêt : de nouveau « Prêt à commencer »
 function tick(){
  if(run.on&&TM()){
   run.left=run.endAt-Date.now();
@@ -582,6 +584,25 @@ const tipEl=$('#tip');
 document.addEventListener('pointerover',e=>{const t=e.target.closest('[data-tip]');if(!t){tipEl.hidden=true;return}tipEl.textContent=t.dataset.tip;tipEl.hidden=false;const r=t.getBoundingClientRect(),w=tipEl.offsetWidth;tipEl.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';tipEl.style.top=Math.max(8,r.top-tipEl.offsetHeight-8)+'px'});
 addEventListener('scroll',()=>{tipEl.hidden=true},{passive:true});
 
+/* ---------- Respiration affichée par le cadran ----------
+   Par le son « Respiration guidée » (L.breath), ou par un module (BRX : séances guidées), en secondes de séance.
+   Renvoie {inh : on inspire, k : ouverture de 0 à 1, soft : simple respiration de fond}, ou null. */
+let BRX=null;
+const brPh=(x,ins,ex)=>({inh:x<ins,k:x<ins?.5-.5*Math.cos(Math.PI*x/ins):.5+.5*Math.cos(Math.PI*(x-ins)/ex)});
+function breathAt(){
+ if(!run.on)return null;
+ if(cur&&AC){const L=cur.Ls.find(L=>L.breath);if(L){const b=L.breath,c=b.ins+b.ex;return brPh(((AC.currentTime-b.t0)%c+c)%c,b.ins,b.ex)}}
+ if(BRX&&run.sp&&TM()){const el=(phaseLen()-(run.endAt-Date.now()))/1000;if(el>=BRX.t0&&el<BRX.end){const c=BRX.ins+BRX.ex;return{...brPh((el-BRX.t0)%c,BRX.ins,BRX.ex),soft:!!BRX.soft}}}
+ return null;
+}
+/* Fractionné : étape en cours, d'après le son qui joue */
+function hiitLabel(){
+ if(!run.on||!cur||!AC)return'';const H=cur.Ls.find(L=>L.hiit);if(!H)return'';
+ const h=H.hiit,x=AC.currentTime-h.t0;if(x<0)return'Prépare-toi · '+Math.ceil(-x)+' s';
+ const c=h.w+h.r,k=x%c,n=Math.floor(x/c)+1;
+ return k<h.w?'Effort '+n+' · '+Math.ceil(h.w-k)+' s':'Récupération · '+Math.ceil(c-k)+' s';
+}
+
 /* ---------- Interface ---------- */
 const ICP='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>';
 const ICS='<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></g></svg>';
@@ -646,7 +667,8 @@ function ui(){
  $('#hpNote').hidden=!(st.out==='hp'&&show.bin);
  const sa=!!(st.act&&m&&run.phase==='break'&&run.started&&!run.sp)||ACT.forced;
  $('#act').hidden=!sa;if(sa&&!$('#act').innerHTML)renderAct();cardsUI();
- $('#ritR').hidden=run.started||!!run.sp||NI.on;
+ $('#ritR').hidden=run.started||!!run.sp||NI.on||['sport','medit'].includes(show.pl.kind);
+ $('#hiitR').hidden=!show.L.some(l=>l.hiit);pr('#hiitSeg',st.hiit);
  $('#stage').classList.toggle('gd',!!(run.sp&&run.sp.k==='gd'));
  renderGoal();mixBadge();muteUI();emit('ui');
  drawFace();
@@ -655,11 +677,12 @@ function drawFace(){
  const m=TM();let ph,cl;
  if(m){cl=fmt(run.left);ph=run.phase==='work'?'Travail · session '+((st.day===today()?st.n:0)+1):run.big?'Grande pause':'Pause'}
  else{cl=fmt(run.acc+(run.on?Date.now()-run.t0:0));ph='Écoute libre'}
- if(run.sp)ph=run.sp.k==='rit'?(run.sp.done?'Les 5 minutes sont passées':'Juste 5 minutes'):(run.sp.done?'Séance terminée':'Séance guidée');
+ if(run.sp)ph=run.sp.k==='rit'?(run.sp.done?'Les 5 minutes sont passées':'Juste 5 minutes'):(run.sp.done?'Séance terminée':run.sp.sec||'Séance guidée');
+ const hl=hiitLabel();if(hl)ph=hl;
  if(!run.started)ph='Prêt à commencer';
  else if(!run.on)ph='En pause';
  else if(Date.now()<run.rfUntil)ph=run.rfMsg;
- if(run.on&&cur&&AC){const L=cur.Ls.find(L=>L.breath);if(L){const b=L.breath,c=b.ins+b.ex,x=((AC.currentTime-b.t0)%c+c)%c;ph=x<b.ins?'Inspire':'Expire'}}
+ const br=breathAt();if(br&&!br.soft)ph=br.inh?'Inspire':'Expire';
  if($('#clock').textContent!==cl)$('#clock').textContent=cl;
  if($('#ph').textContent!==ph)$('#ph').textContent=ph;
  const sl=$('#stopL');
@@ -694,6 +717,7 @@ seg('#modeSeg',v=>{logLibre();st.mode=v;libre=null;resetTimer();hideBilan();if(r
 seg('#intSeg',v=>{st.int=v;if(cur)cur.Ls.forEach(applyAM)});
 seg('#outSeg',v=>{st.out=v;if(cur&&run.on&&cur.tr.bin)playTrack(cur.tr,true);renderList();renderPL()});
 seg('#stopSeg',v=>{st.stop=+v;run.stopAt=st.stop&&run.on?Date.now()+st.stop*60000:0});
+seg('#hiitSeg',v=>{st.hiit=v;if(run.on&&cur&&cur.tr.L.some(l=>l.hiit))playTrack(cur.tr,true)}); // le cycle repart du début
 seg('#rfSeg',v=>{st.rf=+v;run.rfN=st.rf?Math.floor(workEl()/(st.rf*60000)):0}); // pas de bol immédiat en changeant le réglage
 $('#play').onclick=()=>{run.on?pause():start()};
 $('#next').onclick=()=>nextTrack();
@@ -798,8 +822,7 @@ function frame(now){
  if(document.hidden||NI.on&&!$('#night').hidden)return;
  const c=getComputedStyle(document.documentElement).getPropertyValue('--hue').trim()||'#ff7f5c';
  const w=VW,cx=w/2,cy=w/2,R=w*.465;g2.clearRect(0,0,w,w);
- let br=0;
- if(run.on&&cur&&AC){const L=cur.Ls.find(L=>L.breath);if(L){const b=L.breath,cc=b.ins+b.ex,x=((AC.currentTime-b.t0)%cc+cc)%cc;br=x<b.ins?.5-.5*Math.cos(Math.PI*x/b.ins):.5+.5*Math.cos(Math.PI*(x-b.ins)/b.ex)}}
+ const bp=breathAt(),br=bp?bp.k*(bp.soft?.6:1):0;
  breathS+=(br-breathS)*.1;
  const rd=R*(.55+.3*breathS);
  const gr=g2.createRadialGradient(cx,cy,0,cx,cy,rd);gr.addColorStop(0,c+'38');gr.addColorStop(1,c+'00');
