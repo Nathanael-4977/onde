@@ -28,6 +28,7 @@
    <nav aria-label="Sections"><button type="button" class="navb" id="navPs">Pensées</button><a href="#stats">Statistiques</a><a href="#science">La science</a></nav>
    <div class="tools">
     <button class="gl tb" id="inst" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Installer</button>
+    <button class="gl tb kb" id="openKeys" aria-haspopup="dialog" title="Raccourcis clavier (touche ?)"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14.2h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="kbl">Raccourcis</span></button>
     <button class="gl tb" id="openNight"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>Nuit</button>
     <button class="gl ic tb" id="fs" hidden aria-label="Plein écran" title="Plein écran (touche F)"><svg viewBox="0 0 24 24"><path id="fsP" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
    </div>
@@ -127,16 +128,7 @@
    <label class="chk"><input type="checkbox" id="vxOff"> Bols seulement, sans voix</label>
 
    <h3 class="mgh kb">Raccourcis clavier</h3>
-   <dl class="keys kb">
-    <div><dt><kbd>Espace</kbd></dt><dd>Lecture ou pause, en fondu</dd></div>
-    <div><dt><kbd>S</kbd></dt><dd>Démarrer vite ; sans objectif écrit, les 5 minutes sans pression</dd></div>
-    <div><dt><kbd>T</kbd></dt><dd>Noter une pensée qui te distrait</dd></div>
-    <div><dt><kbd>P</kbd></dt><dd>Pause active ou respiration</dd></div>
-    <div><dt><kbd>M</kbd></dt><dd>Couper ou remettre le son, en douceur</dd></div>
-    <div><dt><kbd>N</kbd></dt><dd>Son suivant de la playlist</dd></div>
-    <div><dt><kbd>F</kbd></dt><dd>Plein écran</dd></div>
-    <div><dt><kbd>Échap</kbd></dt><dd>Fermer</dd></div>
-   </dl>
+   <dl class="keys kb" data-keys></dl>
 
    <div class="inst"><h3 class="mgh">Installer Onde</h3><p class="hint" id="instHint"></p></div>
   </div>
@@ -159,6 +151,15 @@
    <label class="chk"><input type="checkbox" id="move"> Audio immersif : mouvement doux</label>
    <p class="hint" id="moveH"></p>
   </div>
+ </div>
+</div>
+
+<!-- Raccourcis clavier -->
+<div class="modal" id="keyM" hidden>
+ <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="keyT">
+  <header><h2 id="keyT">Raccourcis clavier</h2><button class="gl ic x" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>
+  <p class="hint top0">Ils marchent tant que tu n'écris pas dans un champ. Touche <kbd>?</kbd> pour rouvrir cette liste.</p>
+  <dl class="keys" data-keys></dl>
  </div>
 </div>
 
@@ -262,7 +263,7 @@
 </div></section>
 
 <footer class="band"><div class="in">
- <p>Onde génère ses sons et ses paysages dans le navigateur : rien n'est téléchargé, chaque écoute est un peu différente, et tes données restent sur cet appareil. Ce n'est pas un traitement médical. Raccourcis : Espace pour lecture ou pause, S pour démarrer vite, T pour noter une pensée, P pour la pause active, M pour couper le son, N pour le son suivant, F pour le plein écran. Si tu aimes les vidéos d'étude en direct, les chaînes comme <a href="https://www.youtube.com/results?search_query=I+Can+Study+study+with+me">I Can Study sur YouTube</a> utilisent les mêmes ingrédients.</p>
+ <p>Onde génère ses sons et ses paysages dans le navigateur : rien n'est téléchargé, chaque écoute est un peu différente, et tes données restent sur cet appareil. Ce n'est pas un traitement médical. Raccourcis : Espace pour lecture ou pause, S pour démarrer vite, T pour noter une pensée, P pour la pause active, M pour couper le son, N pour le son suivant, F pour le plein écran, ? pour revoir cette liste. Si tu aimes les vidéos d'étude en direct, les chaînes comme <a href="https://www.youtube.com/results?search_query=I+Can+Study+study+with+me">I Can Study sur YouTube</a> utilisent les mêmes ingrédients.</p>
 </div></footer>
 
 <div class="tip" id="tip" role="tooltip" hidden></div>

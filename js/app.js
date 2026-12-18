@@ -733,6 +733,10 @@ $('#actChk').onchange=e=>{st.act=e.target.checked;save();ui()};
 $('#wl').onchange=e=>{st.wl=e.target.checked;save();lockScreen()};
 $('#land').onchange=e=>{st.land=e.target.value;rndScene=null;save();ui()};
 $('#brk').onchange=e=>{st.brk=e.target.value;if(st.brk!=='none')st.last[TR[st.brk].pl.id]=st.brk;if(run.on&&run.phase==='break'&&TM())playTrack(phaseTrack());save();ui()};
+/* Liste des raccourcis : une seule source pour la fenêtre (bouton en haut, touche ?) et les Réglages. */
+const KEYS=[['Espace','Lecture ou pause, en fondu'],['S','Démarrer vite ; sans objectif écrit, les 5 minutes sans pression'],['T','Noter une pensée qui te distrait'],['P','Pause active ou respiration'],['M','Couper ou remettre le son, en douceur'],['N','Son suivant de la playlist'],['F','Plein écran'],['?','Afficher cette liste'],['Échap','Fermer']];
+$$('[data-keys]').forEach(d=>d.innerHTML=KEYS.map(([k,t])=>`<div><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`).join(''));
+$('#openKeys').onclick=()=>openM('#keyM');
 /* Raccourcis : désactivés pendant la saisie d'un texte, dans une fenêtre ouverte et en mode nuit. */
 const typing=el=>!!el&&(el.isContentEditable||/^(TEXTAREA|SELECT)$/.test(el.tagName)||(el.tagName==='INPUT'&&!/^(range|checkbox|radio|button|submit|reset|color|file)$/i.test(el.type)));
 document.addEventListener('keydown',e=>{
@@ -743,6 +747,7 @@ document.addEventListener('keydown',e=>{
   if(ACT.forced)actClose();
   return;
  }
+ if(e.key==='?'&&!typing(e.target)&&!NI.on&&(!om||om.id==='keyM')){e.preventDefault();if(om)closeM('#keyM');else{if(psOpen())psClose();openM('#keyM')}return}
  if(typing(e.target)||om||NI.on||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'){
   if(/^(BUTTON|INPUT|SELECT|SUMMARY)$/.test(e.target.tagName))return; // sur un bouton ou un réglage, l'espace garde son rôle habituel

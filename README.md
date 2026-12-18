@@ -16,7 +16,7 @@ Sons de concentration générés en direct dans le navigateur (Web Audio), sans 
 - **Tes données** : sauvegarde complète en .json (export, puis import en fusionnant ou en remplaçant), tableau des sessions en CSV.
 - Installable (PWA), plein écran, fonctionne hors ligne.
 
-Raccourcis : Espace lecture/pause, S démarrer vite, T noter une pensée, P pause active, M couper le son, N son suivant, F plein écran, Échap fermer.
+Raccourcis : Espace lecture/pause, S démarrer vite, T noter une pensée, P pause active, M couper le son, N son suivant, F plein écran, ? afficher la liste des raccourcis (aussi le bouton « Raccourcis » en haut de l'écran), Échap fermer.
 
 Tout reste dans le navigateur (localStorage) : aucune donnée n'est envoyée. La voix des séances guidées est celle de l'appareil.
 

@@ -29,6 +29,7 @@ button{cursor:pointer}
 .top nav+.tools{margin-left:4px}
 .tb{min-height:42px;font-size:.92rem}
 .tb.ic{width:42px}
+@media(max-width:900px){#openKeys{width:42px;padding:0}#openKeys .kbl{display:none}}
 .center{display:grid;place-items:center;align-content:center;gap:16px;padding:0 16px}
 .dial{position:relative;aspect-ratio:1;width:min(70vw,430px,52svh)}
 .disc{position:absolute;inset:7%;border-radius:50%;background:var(--glass);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid #ffffff26;box-shadow:0 30px 80px -30px #000c,inset 0 1px 0 #ffffff26}
