@@ -1,0 +1,19 @@
+{
+ "name": "Onde, sons de concentration",
+ "short_name": "Onde",
+ "description": "Sons de concentration générés en direct, Pomodoro, pause active, mode nuit et réveil.",
+ "lang": "fr",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": ["fullscreen", "standalone"],
+ "orientation": "any",
+ "background_color": "#050b0e",
+ "theme_color": "#050b0e",
+ "icons": [
+  {"src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}

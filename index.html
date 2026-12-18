@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Onde, sons de concentration</title>
+<meta name="description" content="Sons de concentration générés en direct : musique modulée, bruits brun et rose, nature, Pomodoro, pause active, mode nuit et réveil.">
+<meta name="claude:search" content="Application de sons pour se concentrer, dans l'esprit de Brain.fm ou Endel : musique modulée, bruits brun et rose, battements monauraux, bruits de la nature (orage, forêt, mer, grillons, feu de camp, neige) et respiration guidée, générés en direct dans le navigateur. Paysages peints animés, minuteur Pomodoro, objectif de session, pause active guidée, mixeur d'ambiances, mode nuit avec endormissement et réveil progressif, statistiques détaillées et résumé des preuves scientifiques.">
+<meta name="theme-color" content="#050b0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Onde">
+<link rel="icon" href="icones/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/onde.css">
+</head>
+<body>
+
+<div class="app">
+ <section class="stage" id="stage">
+  <canvas class="bg" id="sky" aria-hidden="true"></canvas>
+  <div class="top">
+   <div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#0b161acc"/><path d="M6 20c3-7 6-7 8.5 0s5.5 7 8.5 0 6-7 8.5 0 3.5 4 3.5 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Onde</div>
+   <nav aria-label="Sections"><a href="#stats">Statistiques</a><a href="#science">La science</a></nav>
+   <div class="tools">
+    <button class="gl tb" id="inst" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Installer</button>
+    <button class="gl tb" id="openNight"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>Nuit</button>
+    <button class="gl ic tb" id="fs" hidden aria-label="Plein écran" title="Plein écran (touche F)"><svg viewBox="0 0 24 24"><path id="fsP" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+   </div>
+  </div>
+  <div class="center">
+   <div class="dial">
+    <div class="disc"></div>
+    <canvas id="viz" aria-hidden="true"></canvas>
+    <div class="face" aria-live="polite">
+     <div class="ph" id="ph">Prêt à commencer</div>
+     <div class="clock" id="clock">50:00</div>
+     <div class="tn" id="tn">Flux bêta</div>
+     <div class="tp" id="tp">Concentration profonde</div>
+    </div>
+   </div>
+   <div class="ctrls">
+    <button class="gl ic" id="reset" aria-label="Recommencer le minuteur" title="Recommencer le minuteur"><svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-6.6 4.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="big" id="play" aria-label="Lecture"></button>
+    <button class="gl ic" id="next" aria-label="Son suivant de la playlist" title="Son suivant (touche N)"><svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM16 5h3v14h-3z" fill="currentColor"/></svg></button>
+    <button class="gl" id="skip"><span id="skipL">Passer à la pause</span></button>
+   </div>
+   <div class="goalr" id="goalR"></div>
+   <div class="bilan" id="bilan" hidden></div>
+   <p class="note" id="stopL" hidden></p>
+   <p class="note" id="hpNote" hidden>Mode casque : ce battement ne s'entend qu'avec un casque.</p>
+   <div class="act" id="act" hidden></div>
+  </div>
+  <div class="bar">
+   <span class="lb">Minuteur</span>
+   <div class="seg" id="modeSeg"><button data-v="25">25/5</button><button data-v="50">50/10</button><button data-v="90">90/20</button><button data-v="libre">Libre</button></div>
+   <label class="vol" for="vol" title="Volume"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input type="range" id="vol" min="0" max="1" step="0.01" value="0.6" aria-label="Volume"></label>
+   <button class="gl bt" id="openMix"><svg viewBox="0 0 24 24"><path d="M6 4v16M12 4v16M18 4v16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="3.5" y="13" width="5" height="3.4" rx="1.4" fill="currentColor"/><rect x="9.5" y="6.5" width="5" height="3.4" rx="1.4" fill="currentColor"/><rect x="15.5" y="11" width="5" height="3.4" rx="1.4" fill="currentColor"/></svg>Mixeur<span class="cnt" id="mixN" hidden></span></button>
+   <button class="gl bt" id="openSet"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Réglages</button>
+  </div>
+ </section>
+
+ <aside class="side" aria-label="Playlists">
+  <h2>Playlists</h2>
+  <ul class="list" id="list"></ul>
+ </aside>
+</div>
+
+<!-- Réglages -->
+<div class="modal" id="modal" hidden>
+ <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setT">
+  <header><h2 id="setT">Réglages</h2><button class="gl ic x" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>
+  <div class="mg">
+   <div><span class="lab">J'écoute avec</span><div class="seg" id="outSeg"><button data-v="sp">Des enceintes</button><button data-v="hp">Un casque</button></div>
+    <p class="hint" id="outHint"></p></div>
+   <div><label class="lab" for="bal">Équilibre gauche / droite</label>
+    <div class="balr"><span>Gauche plus fort</span><input type="range" id="bal" min="-1" max="1" step="0.05" value="0"><span>Droite plus fort</span></div>
+    <div class="row"><button class="gl soft" id="test">Tester gauche puis droite</button><button class="gl soft" id="balZero">Centrer</button></div></div>
+   <div><label class="lab" for="brk">Pendant la pause</label><select id="brk"></select></div>
+   <div><span class="lab">Intensité de la pulsation</span><div class="seg" id="intSeg">
+    <button data-v="douce">Douce</button><button data-v="moyenne">Moyenne</button><button data-v="forte">Forte</button></div></div>
+   <div><label class="lab" for="land">Paysage</label><select id="land"></select></div>
+   <div><span class="lab">Arrêt automatique</span><div class="seg" id="stopSeg">
+    <button data-v="0">Jamais</button><button data-v="15">15 min</button><button data-v="30">30 min</button><button data-v="60">1 h</button></div></div>
+   <div><label class="chk"><input type="checkbox" id="evo"> Session qui évolue</label>
+    <p class="hint">Au début, la pulsation monte doucement pendant 5 minutes ; dans les 2 dernières minutes, le son s'adoucit pour annoncer la pause. Aucune étude ne mesure cet effet précis, mais éviter les changements brusques ne gêne pas la concentration et rend la fin moins surprenante.</p></div>
+   <label class="chk"><input type="checkbox" id="actChk"> Proposer une pause active (étirements, yeux, respiration)</label>
+   <label class="chk"><input type="checkbox" id="long"> Grande pause après 4 sessions</label>
+   <div><label class="chk"><input type="checkbox" id="wl"> Garder l'écran allumé pendant l'écoute</label>
+    <p class="hint">Pratique sur une tablette ou une télé. L'écran ne se met pas en veille tant que le son joue.</p></div>
+   <div class="inst"><span class="lab">Installer Onde</span><p class="hint" id="instHint"></p></div>
+  </div>
+ </div>
+</div>
+
+<!-- Mixeur -->
+<div class="modal" id="mixer" hidden>
+ <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mixTt">
+  <header><h2 id="mixTt">Mixeur</h2><button class="gl ic x" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>
+  <p class="hint top0">Ajoute des ambiances par-dessus le son en cours et règle chacune. Par exemple : Flux bêta avec un peu de pluie et de feu de bois. Tu peux ensuite enregistrer ton mélange : il apparaît dans « Mes mélanges ».</p>
+  <div class="mxr mxm"><label for="mxT">Son principal<small id="mxCur"></small></label><input type="range" id="mxT" min="0" max="1.2" step="0.01"></div>
+  <div class="mxl" id="mxList"></div>
+  <div class="row"><button class="gl soft" id="mxZero">Tout enlever</button><button class="gl soft" id="mxSave">Enregistrer ce mélange</button></div>
+  <form class="mxf" id="mxForm" hidden><input id="mxName" maxlength="40" placeholder="Nom du mélange" aria-label="Nom du mélange" autocomplete="off"><button class="gl pri">Enregistrer</button></form>
+ </div>
+</div>
+
+<!-- Mode nuit : réglages -->
+<div class="modal" id="nightSet" hidden>
+ <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nsT">
+  <header><h2 id="nsT">Mode nuit</h2><button class="gl ic x" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>
+  <div class="mg">
+   <div><label class="lab" for="nSnd">Pour t'endormir</label><select id="nSnd"></select></div>
+   <div><span class="lab">Le son baisse doucement puis s'arrête après</span><div class="seg" id="nFade"><button data-v="15">15 min</button><button data-v="30">30 min</button><button data-v="45">45 min</button><button data-v="60">1 h</button><button data-v="0">Toute la nuit</button></div></div>
+   <div class="nal"><label class="chk"><input type="checkbox" id="nAl"> Me réveiller à</label><input type="time" id="nTime" aria-label="Heure du réveil"></div>
+   <div id="nWake"><label class="lab" for="nWs">Son du réveil</label><select id="nWs"></select>
+    <span class="lab" style="margin-top:14px">Le son monte progressivement pendant</span><div class="seg" id="nRamp"><button data-v="5">5 min</button><button data-v="10">10 min</button><button data-v="20">20 min</button><button data-v="30">30 min</button></div></div>
+   <div><label class="lab" for="nVol">Volume</label><input type="range" id="nVol" min="0.05" max="1" step="0.01"><div class="row"><button class="gl soft" id="nTest">Écouter un instant</button></div></div>
+   <label class="chk"><input type="checkbox" id="nKeep"> Garder l'écran allumé, très sombre (veilleuse)</label>
+   <p class="hint" id="nHint"></p>
+   <button class="gl pri wide" id="nGo">Commencer la nuit</button>
+  </div>
+ </div>
+</div>
+
+<!-- Mode nuit : écran -->
+<div class="night" id="night" hidden>
+ <canvas id="dawn" aria-hidden="true"></canvas>
+ <div class="nin">
+  <p class="nlab" id="nLab">Bonne nuit</p>
+  <div class="nclock" id="nClock">00:00</div>
+  <p class="ninfo" id="nInfo"></p>
+  <div class="nbtn">
+   <button class="gl" id="nSnooze" hidden>Encore 9 minutes</button>
+   <button class="gl" id="nStop">Arrêter la nuit</button>
+  </div>
+ </div>
+</div>
+
+<section class="band stats" id="stats" style="background:var(--bg2)"><div class="in">
+ <div class="sth"><h2>Tes statistiques</h2><div class="seg sm" id="svSeg"><button data-v="7">7 jours</button><button data-v="30">30 jours</button></div></div>
+ <div class="kpi" id="kpi"></div>
+ <div class="stg">
+  <figure class="card cdays"><figcaption>Minutes de concentration par jour</figcaption><div class="bars" id="bars"></div></figure>
+  <figure class="card"><figcaption>À quelle heure tu te concentres</figcaption><div class="hrs" id="hrs"></div><div class="hrl"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><p class="cap" id="hrsT"></p></figure>
+  <figure class="card"><figcaption>Tes sons préférés</figcaption><div class="plb" id="plb"></div></figure>
+  <figure class="card"><figcaption>Tes objectifs</figcaption><div id="gls"></div></figure>
+ </div>
+ <div class="row"><button class="gl soft" id="csv">Télécharger mes données (CSV)</button></div>
+</div></section>
+
+<section class="band sec" id="modes"><div class="in">
+ <h2>Les playlists en détail</h2>
+ <p class="lead">Tout est généré en direct, sans paroles et sans fin. Les sons de travail durent tout le temps du minuteur (50 minutes par défaut), ceux de la pause 10 minutes. Les bruits de la nature servent aux deux.</p>
+ <div class="grid" id="pls"></div>
+</div></section>
+
+<section class="band sec" id="science" style="background:var(--bg2)"><div class="in">
+ <h2>Ce que dit vraiment la science</h2>
+ <p class="lead">Certains effets sont bien établis, d'autres reposent sur peu d'études. Voici le niveau de preuve de chaque technique utilisée ici, avec les études de référence.</p>
+ <div class="sci" id="sci"></div>
+</div></section>
+
+<section class="band sec" id="conseils"><div class="in">
+ <h2>Pour que ça marche</h2>
+ <div class="tips">
+  <div><h3>Volume bas</h3><p>Le son doit rester en fond, à peu près au niveau d'une conversation calme. Trop fort, il fatigue et distrait.</p></div>
+  <div><h3>Un objectif par session</h3><p>Écris en une ligne ce que tu vas faire avant de lancer le minuteur. Une tâche précise se commence plus facilement qu'une tâche floue.</p></div>
+  <div><h3>Quinze minutes pour entrer</h3><p>La concentration profonde s'installe après une dizaine de minutes. Évite de changer de son en cours de session.</p></div>
+  <div><h3>Une vraie pause</h3><p>Pendant la pause, lève-toi, bouge et regarde loin, sans téléphone. Le cerveau récupère mieux sans nouvelles informations.</p></div>
+  <div><h3>La nuit</h3><p>Garde un volume bas, juste assez pour couvrir les bruits. Branche ton téléphone et, pour un réveil important, garde aussi son alarme.</p></div>
+ </div>
+</div></section>
+
+<footer class="band"><div class="in">
+ <p>Onde génère ses sons et ses paysages dans le navigateur : rien n'est téléchargé, chaque écoute est un peu différente, et tes données restent sur cet appareil. Ce n'est pas un traitement médical. Raccourcis : Espace pour lecture ou pause, N pour le son suivant, F pour le plein écran. Si tu aimes les vidéos d'étude en direct, les chaînes comme <a href="https://www.youtube.com/results?search_query=I+Can+Study+study+with+me">I Can Study sur YouTube</a> utilisent les mêmes ingrédients.</p>
+</div></footer>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<audio id="out" playsinline></audio>
+<audio id="nuitA" playsinline loop></audio>
+<audio id="nuitW" playsinline loop></audio>
+
+<script src="js/donnees.js"></script>
+<script src="js/sons.js"></script>
+<script src="js/paysages.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
