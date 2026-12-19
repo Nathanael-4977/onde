@@ -2,7 +2,8 @@
    Une petite fenêtre toujours au-dessus des autres : temps, phase, son en cours, lecture/pause, son suivant, muet,
    et un champ pour noter une pensée sans revenir sur l'onglet. Elle se met à jour à chaque tic du minuteur (hook 'tick'),
    à chaque changement d'affichage (hook 'ui') et au muet (hook 'mute'). La fermer ne touche à rien d'autre. */
-const PIP={ok:'documentPictureInPicture' in window,win:null,d:null,k:{},msgT:0};
+const PIP={ok:'documentPictureInPicture' in window&&window===window.top, // l'API ne marche que dans une page principale, pas dans un cadre
+ win:null,d:null,k:{},msgT:0};
 const ICNXT='<svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM16 5h3v14h-3z" fill="currentColor"/></svg>';
 const PIPCSS=`
 :root{color-scheme:dark;--ink:#f3f7f6;--mut:#c2d2d2;--hue:#ff7f5c}
