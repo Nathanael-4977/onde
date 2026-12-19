@@ -13,6 +13,7 @@ Sons de concentration générés en direct dans le navigateur (Web Audio), sans 
 - **Mode nuit** : son pour s'endormir qui baisse doucement (12 sons, dont tous les bruits de la nature), réveil progressif avec lever de soleil.
 - **Paysages** : 23 décors peints, dont 6 nuits sombres pour un deuxième écran (sommets sous les étoiles, lac alpin, observatoire, vallée brumeuse, canyon sous le croissant, sapins sous la pluie). Bouton paysage en haut (touche B) : change le décor en fondu sans couper la musique. Sinon : un par playlist, au hasard, ou selon l'heure de la journée.
 - **Écran de nuit** : mode Zen (seulement le paysage, le cadran et l'objectif), luminosité réglable, lumière chaude (toujours ou le soir), aura douce autour du cadran qui suit le tempo.
+- **Mini-lecteur flottant** (Chrome et Edge sur ordinateur, touche W) : une petite fenêtre toujours au-dessus des autres avec le temps, le son en cours, lecture/pause, son suivant, muet et un champ pour noter une pensée. Le bouton n'apparaît pas sur les navigateurs qui ne le permettent pas.
 - **Statistiques** : minutes par jour, heures de concentration, sons préférés, objectifs, mur des réalisations.
 - **Tes données** : sauvegarde complète en .json (export, puis import en fusionnant ou en remplaçant), tableau des sessions en CSV.
 - Installable (PWA), plein écran, fonctionne hors ligne.
@@ -28,6 +29,7 @@ Tout reste dans le navigateur (localStorage) : aucune donnée n'est envoyée. La
 - `js/sons.js` : moteur audio (Web Audio).
 - `js/paysages.js` : paysages peints.
 - `js/app.js` : minuteur, interface, statistiques. Petit bus d'événements (`hook` / `emit`) pour les modules suivants.
+- `js/flottant.js` : mini-lecteur flottant (Document Picture-in-Picture).
 - `js/pensees.js`, `js/voix.js`, `js/sauvegarde.js` : journal des pensées, voix et séances guidées, sauvegarde et mur des réalisations.
 
 Le format de sauvegarde (`{app:'onde', format, exported, st}`) est versionné et pourra servir à une future synchronisation.
