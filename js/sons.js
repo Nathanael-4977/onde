@@ -124,6 +124,21 @@ function amWrap(out,o,p,L){
 /* Fractionné : réglage effort / repos, en secondes (voir HIIT dans js/donnees.js). */
 const hiitCfg=()=>HIIT[st.hiit]||HIIT['30-15'];
 
+/* Une note de piano électrique (rh) ou de piano feutré, partagée par les couches keys et lofi. */
+function kNote(bus,rh,m,t,v){
+ const f=mtof(m),dur=Math.max(1.6,(rh?5:4)*Math.pow(220/f,.35)),pn=P(rnd(-.35,.35));pn.connect(bus);
+ if(rh){ // modulation de fréquence : une attaque un peu brillante qui s'arrondit
+  const c=A.createOscillator(),md=A.createOscillator(),mg=A.createGain();c.frequency.value=f;md.frequency.value=f;
+  mg.gain.setValueAtTime(f*1.6,t);mg.gain.exponentialRampToValueAtTime(f*.12,t+.9);md.connect(mg);mg.connect(c.frequency);
+  chain(c,env(t,dur,.006,v),pn);c.start(t);c.stop(t+dur+.1);md.start(t);md.stop(t+dur+.1);
+  const ti=A.createOscillator();ti.frequency.value=f*7.02;chain(ti,env(t,.3,.002,v*.05),pn);ti.start(t);ti.stop(t+.35);
+ }else{
+  const x=A.createOscillator();x.type='triangle';x.frequency.value=f;chain(x,env(t,dur,.012,v),pn);x.start(t);x.stop(t+dur+.1);
+  const y=A.createOscillator();y.frequency.value=f*2.003;chain(y,env(t,dur*.5,.01,v*.18),pn);y.start(t);y.stop(t+dur*.5+.1);
+  chain(shot('pink',t,.05),F('bandpass',Math.min(4000,f*3),1.2),env(t,.04,.002,v*.25),pn); // le marteau feutré
+ }
+}
+
 const B={
  noise(o,p,L){let n=N(L,p.c);if(p.lp)n=chain(n,F('lowpass',p.lp,.5));chain(n,G(p.g),o)},
  bin(o,p,L){
@@ -132,7 +147,7 @@ const B={
   else{const g=G(p.g*.7);l.connect(g);r.connect(g);g.connect(o)} // monaural : les deux sons dans chaque enceinte
  },
  rain(o,p,L){
-  const out=G(p.g);out.connect(o);
+  const out=G(p.g);if(p.far)chain(out,F('lowpass',2200,.5),o);else out.connect(o); // far : pluie lointaine, derrière la vitre
   chain(N(L,'pink'),F('highpass',450),F('lowpass',6500),G(.9),out);
   chain(N(L,'white'),F('bandpass',3200,.5),G(.18),out);
   sched(L,t=>{const s=shot('white',t,.1),e=env(t,rnd(.025,.07),.002,rnd(.06,.45)**1.5);chain(s,F('bandpass',rnd(1400,6000),2.5),e,P(rnd(-.8,.8)),out);return t+rnd(.005,.09)});
@@ -190,7 +205,7 @@ const B={
  thunder(o,p,L){
   const out=G(p.g),rv=reverb();out.connect(o);chain(rv,G(.8),out);
   sched(L,t=>{
-   const near=Math.random()<.3,k=near?1:rnd(.35,.8),dl=near?rnd(.3,1.1):rnd(1.5,5);
+   const near=!p.far&&Math.random()<.3,k=near?1:rnd(.35,.8),dl=near?rnd(.3,1.1):rnd(1.5,5);
    if(!OFF){const ms=(t-AC.currentTime)*1000;setTimeout(()=>{if(!L.dead)dispatchEvent(new CustomEvent('onde-eclair',{detail:k}))},Math.max(0,ms))}
    const t1=t+dl;
    if(near){const s=shot('white',t1,1.2),f=F('lowpass',4000,.7);f.frequency.setValueAtTime(4500,t1);f.frequency.exponentialRampToValueAtTime(250,t1+1);chain(s,f,env(t1,1.1,.004,.35),P(rnd(-.5,.5)),out)}
@@ -361,6 +376,55 @@ const B={
    return t+cl;
   });
  },
+ /* Lo-fi : accords de piano électrique (ou feutré) aux couleurs jazz, basse ronde, batterie très douce, étouffée
+    et légèrement swinguée, crépitement de vinyle et une petite ondulation de bande. Les accords sont donnés
+    par morceau (p.ch : [basse, [notes]] en demi-tons depuis p.root) pour que chaque piste ait sa propre couleur.
+    Toutes les 16 mesures, la batterie se tait 2 mesures : on respire. */
+ lofi(o,p,L){
+  const out=G(p.g??1);amWrap(out,o,p,L);
+  const tape=F('lowpass',p.lp||3000,.6),hp=F('highpass',50,.7),dl=A.createDelay(.05);dl.delayTime.value=.012;
+  chain(O(L,'sine',p.wow||.5),G(.0009),dl.delayTime); // la bande ondule très légèrement
+  chain(tape,hp,dl,out);
+  const bus=G(1),rv=reverb();chain(bus,tape);chain(bus,rv,G(.32),tape);
+  const dr=G(p.dg??1);chain(dr,F('lowpass',p.dlp||5200,.5),tape);chain(dr,G(.12),rv);
+  const beat=60/p.bpm,s16=beat/4,sw=p.sw??.14,rh=p.k!=='felt',CH=p.ch,bpc=p.bpc||1;
+  L.pulse={t0:A.currentTime+.15,per:beat*2,amp:.35};
+  const K=p.kick||'x.....x...x.....',SN=p.sn||'....x.......x...',HH=p.hat||'x.x.x.x.x.x.x.x.',BS=p.bass||'x.........x.....';
+  const on=(m,i)=>m[i%m.length]==='x';
+  const kick=(t,v)=>{const x=A.createOscillator();x.frequency.setValueAtTime(92,t);x.frequency.exponentialRampToValueAtTime(42,t+.15);chain(x,F('lowpass',260,.7),env(t,.45,.005,v),dr);x.start(t);x.stop(t+.5)};
+  const snare=(t,v)=>{
+   if(p.rim){chain(shot('white',t,.04),F('bandpass',2200,2),env(t,.035,.001,v*.9),dr);const x=A.createOscillator();x.frequency.value=480;chain(x,env(t,.05,.001,v*.5),dr);x.start(t);x.stop(t+.07);return}
+   const d=p.brush?.3:.17;chain(shot('pink',t,d+.05),F('bandpass',p.brush?2600:1600,p.brush?.5:.8),env(t,d,p.brush?.025:.003,v),P(rnd(-.1,.1)),dr);
+   if(!p.brush){const x=A.createOscillator();x.type='triangle';x.frequency.setValueAtTime(185,t);x.frequency.exponentialRampToValueAtTime(140,t+.09);chain(x,env(t,.11,.002,v*.45),dr);x.start(t);x.stop(t+.13)}
+  };
+  const hat=(t,v,d=.03)=>chain(shot('white',t,d+.03),F('highpass',6000,.7),env(t,d,.001,v),P(rnd(-.25,.25)),dr);
+  const bass=(t,m,d,v)=>{const x=A.createOscillator();x.frequency.value=mtof(m);chain(x,env(t,d,.025,v),bus);x.start(t);x.stop(t+d+.05);
+   const y=A.createOscillator();y.type='triangle';y.frequency.value=mtof(m);chain(y,F('lowpass',380,.7),env(t,d*.6,.02,v*.35),bus);y.start(t);y.stop(t+d+.05)};
+  const crk=(t,v)=>chain(shot('white',t,.008),F('highpass',2000+Math.random()*4000,.9),env(t,.005,.0005,v),P(rnd(-.7,.7)),out);
+  if(p.vin)chain(N(L,'pink'),F('bandpass',3500,.4),G(p.vin*.045),out); // souffle du disque
+  let n=0;
+  sched(L,t=>{
+   const s=n%16,bar=Math.floor(n/16),[b,vc]=CH[Math.floor(bar/bpc)%CH.length],r=p.root;
+   const drums=bar>=2&&bar%16<14; // 2 mesures pour entrer, puis 2 mesures de souffle toutes les 16
+   if(s===0&&bar%bpc===0){
+    bass(t,r+b-12,beat*(bpc>1?3.6:1.8),.13);
+    vc.forEach((k,i)=>kNote(bus,rh,r+k,t+.03+i*rnd(.025,.06),.05)); // l'accord, égrené comme à la main
+   }
+   if(s===8&&(bpc>1||Math.random()<.4))vc.slice(1).forEach((k,i)=>kNote(bus,rh,r+k,t+i*.04+rnd(0,.02),.03));
+   if(s&&on(BS,s))bass(t,r+b-12+(Math.random()<.3?7:0),beat*.9,.09);
+   if(s%2===0&&s&&Math.random()<(p.sp??.07)){const k=vc[1+(Math.random()*(vc.length-1)|0)];kNote(bus,rh,r+k+12,t+rnd(0,.02),.026)}
+   if(drums){
+    if(on(K,s))kick(t,(s===0?.5:.42)*rnd(.9,1.05));
+    if(on(SN,s))snare(t,(p.brush?.07:.1)*rnd(.9,1.05));
+    else if((s===7||s===15)&&Math.random()<.18)snare(t,.025);
+    if(on(HH,s))hat(t,(s%4===0?.045:.03)*rnd(.7,1.1));
+    if(p.shk&&s%2)hat(t,.012,.05);
+   }
+   if(p.vin)for(let i=0;i<2;i++)if(Math.random()<p.vin*.5)crk(t+Math.random()*s16,(.012+Math.random()*.03)*(Math.random()<.08?3:1));
+   n++;
+   return t+s16*(s%2?1-sw:1+sw); // swing : la croche « en l'air » arrive un peu en retard
+  });
+ },
  /* Piano feutré (k:'felt') ou piano électrique type Rhodes (k:'rhodes') : des accords posés doucement,
     égrenés comme à la main, et quelques notes rares, toujours prises dans l'accord : pas de mélodie qui accroche. */
  keys(o,p,L){
@@ -376,19 +440,7 @@ const B={
    const e=A.createGain(),x=A.createOscillator();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(bv,t+2);e.gain.setValueAtTime(bv,t+cl-.5);e.gain.linearRampToValueAtTime(0,t+cl+2);chain(e,bedF);
    x.type='triangle';x.frequency.value=mtof(nt(k)-(i?0:12));x.detune.value=rnd(-6,6);x.connect(e);x.start(t);x.stop(t+cl+2.1);
   });
-  const note=(m,t,v)=>{
-   const f=mtof(m),dur=Math.max(1.6,(rh?5:4)*Math.pow(220/f,.35)),pn=P(rnd(-.35,.35));pn.connect(bus);
-   if(rh){ // modulation de fréquence : une attaque un peu brillante qui s'arrondit
-    const c=A.createOscillator(),md=A.createOscillator(),mg=A.createGain();c.frequency.value=f;md.frequency.value=f;
-    mg.gain.setValueAtTime(f*1.6,t);mg.gain.exponentialRampToValueAtTime(f*.12,t+.9);md.connect(mg);mg.connect(c.frequency);
-    chain(c,env(t,dur,.006,v),pn);c.start(t);c.stop(t+dur+.1);md.start(t);md.stop(t+dur+.1);
-    const ti=A.createOscillator();ti.frequency.value=f*7.02;chain(ti,env(t,.3,.002,v*.05),pn);ti.start(t);ti.stop(t+.35);
-   }else{
-    const x=A.createOscillator();x.type='triangle';x.frequency.value=f;chain(x,env(t,dur,.012,v),pn);x.start(t);x.stop(t+dur+.1);
-    const y=A.createOscillator();y.frequency.value=f*2.003;chain(y,env(t,dur*.5,.01,v*.18),pn);y.start(t);y.stop(t+dur*.5+.1);
-    chain(shot('pink',t,.05),F('bandpass',Math.min(4000,f*3),1.2),env(t,.04,.002,v*.25),pn); // le marteau feutré
-   }
-  };
+  const note=(m,t,v)=>kNote(bus,rh,m,t,v);
   sched(L,t=>{
    if(ci&&ci%8===0&&Math.random()<.5)prog=PROG[Math.random()*PROG.length|0];
    const d=prog[ci++%prog.length];

@@ -48,6 +48,22 @@ const PL=[
    {id:'c4',name:'Rhodes du soir',desc:'Piano électrique et accords rêveurs',L:[{t:'keys',k:'rhodes',root:50,scale:'lydian',bpm:58,sp:.12,g:3.2},{t:'noise',c:'brown',g:.06}]},
    {id:'c5',name:'Nappes boréales',desc:'Accords lumineux et vagues lointaines',L:[{t:'ambient',root:50,scale:'lydian',cl:16,lp:1200,g:3.2},{t:'waves',g:.3,per:13,far:1}]}
   ]},
+ {id:'lofi',name:'Chill & Lo-fi',short:'Lo-fi',c:'#e0a46e',kind:'work',scn:'jour',ev:'Préliminaire',goal:'Travail tranquille, tâches répétitives, fin de journée : un rythme lent et feutré qui tient compagnie.',
+  why:'Une musique instrumentale sans paroles, au tempo lent et sans surprise, aide surtout l\'humeur et la constance sur les tâches répétitives. Les preuves restent modestes : prends-la si elle te plaît, et baisse-la pour les tâches les plus difficiles.',
+  tracks:[
+   {id:'lf1',name:'Fin d\'après-midi',desc:'Rhodes doré, batterie douce, 80 BPM',scn:'focus',L:[{t:'lofi',k:'rhodes',root:50,bpm:80,sw:.14,vin:.5,lp:3200,
+     ch:[[0,[4,7,11,14]],[-3,[7,11,12,16]],[-10,[5,9,12,16]],[-5,[5,11,16,19]]],g:1.5}]},
+   {id:'lf2',name:'Nuit pluvieuse au bureau',desc:'Piano feutré, pluie à la fenêtre, 72 BPM',scn:'lect',L:[{t:'lofi',k:'felt',root:53,bpm:72,sw:.18,vin:.35,lp:2400,rim:1,kick:'x.......x.x.....',hat:'x...x.x.x...x.x.',
+     ch:[[0,[3,7,10,14]],[-4,[8,12,15,19]],[-7,[3,7,8,12]],[-5,[4,10,13,19]]],g:1.25},{t:'rain',g:.14,far:1}]},
+   {id:'lf3',name:'Studio calme',desc:'Rhodes en boucle, deux accords qui se balancent, 84 BPM',scn:'memo',L:[{t:'lofi',k:'rhodes',root:55,bpm:84,sw:.12,vin:.3,lp:3400,bpc:2,kick:'x..x....x.......',bass:'x.....x...x.....',
+     ch:[[0,[3,7,10,14]],[5,[9,12,15,19]],[0,[3,7,10,14]],[-4,[8,12,15,19]]],g:1.15}]},
+   {id:'lf4',name:'Vinyle d\'hiver',desc:'Piano feutré, balais, feu de cheminée, 70 BPM',scn:'neige',L:[{t:'lofi',k:'felt',root:52,bpm:70,sw:.16,vin:.8,lp:2600,brush:1,kick:'x.......x.......',hat:'x.x.x.x.x.x.x.x.',
+     ch:[[5,[9,12,16,19]],[4,[7,11,14,16]],[-3,[4,7,11,12]],[0,[4,7,11,14]]],g:1.35},{t:'fire',g:.22}]},
+   {id:'lf5',name:'Café du matin',desc:'Rhodes clair, shaker, salle qui s\'éveille, 85 BPM',scn:'jour',L:[{t:'lofi',k:'rhodes',root:53,bpm:85,sw:.1,vin:.25,lp:3800,shk:1,kick:'x.....x.x.......',
+     ch:[[0,[4,7,11,14]],[4,[7,11,14,16]],[5,[9,12,16,19]],[5,[8,12,14,17]]],g:.95},{t:'cafe',g:.18}]},
+   {id:'lf6',name:'Minuit sur la ville',desc:'Piano feutré en mineur, pluie lointaine, 74 BPM',scn:'soir',L:[{t:'lofi',k:'felt',root:48,bpm:74,sw:.16,vin:.45,lp:2500,kick:'x......x..x.....',
+     ch:[[0,[3,7,10,14]],[-4,[3,7,8,12]],[3,[7,10,14,17]],[-2,[2,5,7,12]]],g:1.45},{t:'rain',g:.1,far:1},{t:'noise',c:'brown',g:.05}]}
+  ]},
  {id:'nature',name:'Bruits de la nature',short:'Nature',c:'#9fd46e',kind:'nature',scn:'aube',ev:'Bonne',goal:'Pluie, orage, forêt, mer ou feu de camp, pour travailler comme pour la pause.',
   why:'Les sons naturels reposent l\'attention et aident à récupérer après un stress, mieux que les bruits de la ville.',
   tracks:[
@@ -139,6 +155,11 @@ const NUIT={
   {id:'ocean',n:'Océan la nuit',L:[{t:'waves',g:.8,per:13,far:1},{t:'noise',c:'brown',g:.2}]},
   {id:'ete',n:'Nuit d\'été',L:[{t:'crickets',g:.45,far:1},{t:'wind',g:.12},{t:'noise',c:'brown',g:.1}],lp:7000},
   {id:'feu',n:'Feu de cheminée',L:[{t:'fire',g:.8},{t:'noise',c:'brown',g:.1}]},
+  {id:'orage',n:'Orage au loin',L:[{t:'rain',g:.5},{t:'thunder',g:.5,far:1},{t:'noise',c:'brown',g:.1}],lp:5000},
+  {id:'foret',n:'Forêt au matin',L:[{t:'birds',g:.35},{t:'stream',g:1.6},{t:'wind',g:.45}],lp:7000},
+  {id:'mer',n:'Bord de mer',L:[{t:'waves',g:.9,per:10},{t:'wind',g:.2},{t:'gulls',g:.15}],lp:6500},
+  {id:'neige',n:'Vent dans la neige',L:[{t:'wind',g:.85,howl:1},{t:'noise',c:'brown',g:.15}],lp:6000},
+  {id:'clairiere',n:'Clairière ambrée',L:[{t:'ambient',root:45,scale:'major',cl:16,lp:700,pv:.016,g:2.6},{t:'stream',g:.8},{t:'birds',g:.15}]},
   {id:'none',n:'Aucun son'}
  ],
  reveil:[
