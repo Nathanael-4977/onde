@@ -2,7 +2,7 @@
 
 Sons de concentration générés en direct dans le navigateur (Web Audio), sans fichier audio ni serveur.
 
-- **Playlists** : concentration profonde (dont nappes ambient et piano électrique), esprit agité (bruits brun, rose, vert, violet), mémoire, lecture (dont piano feutré), créativité, chill & lo-fi (6 morceaux : batterie feutrée et swinguée, Rhodes ou piano feutré, vinyle), bruits de la nature, sport et énergie, méditation et NSDR, pause, détente du soir.
+- **Playlists** : concentration profonde (dont nappes ambient et piano électrique), esprit agité (bruits brun, rose, vert, violet), mémoire, lecture (dont piano feutré), créativité, chill & lo-fi (6 morceaux : batterie feutrée et swinguée, Rhodes ou piano feutré, vinyle), chill pop & beats (6 morceaux pop, boom-bap, trap cloud et afro qui suivent une vraie forme couplet / refrain / pont), bruits de la nature, sport et énergie, méditation et NSDR, pause, détente du soir.
 - **Minuteur** Pomodoro (25/5, 50/10, 90/20 ou libre), objectif de session et bilan, carillon de recentrage (toutes les 10, 15 ou 20 min).
 - **Juste 5 minutes** : quand la motivation manque, 5 minutes sans pression ni objectif, puis on choisit de continuer ou non.
 - **Pensées** : touche T (ou bouton « Pensées ») pour noter une pensée qui distrait sans quitter sa tâche. Les notes reviennent au bilan de fin de session et dans un journal (à traiter, copier, effacer).

@@ -64,6 +64,22 @@ const PL=[
    {id:'lf6',name:'Minuit sur la ville',desc:'Piano feutré en mineur, pluie lointaine, 74 BPM',scn:'soir',L:[{t:'lofi',k:'felt',root:48,bpm:74,sw:.16,vin:.45,lp:2500,kick:'x......x..x.....',
      ch:[[0,[3,7,10,14]],[-4,[3,7,8,12]],[3,[7,10,14,17]],[-2,[2,5,7,12]]],g:1.45},{t:'rain',g:.1,far:1},{t:'noise',c:'brown',g:.05}]}
   ]},
+ {id:'beats',name:'Chill Pop & Beats',short:'Beats',c:'#6fc3df',kind:'work',scn:'desert',ev:'Préliminaire',goal:'Pour chiller sur l\'ordi : échecs, jeux calmes, tâches légères. Du groove, sans paroles.',
+  why:'Sans paroles, un groove régulier rend les tâches légères plus agréables et aide à rester dessus. Pour un travail exigeant, préfère les playlists de concentration : un rythme marqué et les changements de partie attirent davantage l\'attention.',
+  tracks:[
+   {id:'bt1',name:'Matin indie',desc:'Pop douce, guitare, 104 BPM',scn:'jour',L:[{t:'groove',style:'pop',inst:'gtr',lead:'bell',root:52,bpm:104,
+     ch:[[0,[7,12,16,19]],[7,[7,11,14,19]],[-3,[9,12,16,19]],[5,[9,12,17,21]]],g:1.1}]},
+   {id:'bt2',name:'Néons doux',desc:'Pop électro, Rhodes et pluck, 98 BPM',scn:'crea',L:[{t:'groove',style:'pop',inst:'rhodes',lead:'plk',pad:1,root:50,bpm:98,
+     ch:[[-3,[9,12,16,19]],[5,[9,12,17,19]],[0,[9,12,14,16]],[7,[7,11,14,19]]],g:1.05}]},
+   {id:'bt3',name:'Bitume tranquille',desc:'Boom-bap mélancolique, 88 BPM',scn:'focus',L:[{t:'groove',style:'boombap',inst:'rhodes',lead:'bell',minor:1,root:53,bpm:88,sw:.13,
+     ch:[[0,[3,7,10,14]],[5,[8,12,15,19]],[-4,[8,12,15,19]],[-5,[4,10,13,19]]],g:1.1},{t:'noise',c:'brown',g:.03}]},
+   {id:'bt4',name:'Nuages à 3 h',desc:'Cloud trap, nappes et 808, 140 BPM (70 ressenti)',scn:'desert',L:[{t:'groove',style:'trap',inst:'pad',lead:'bell',minor:1,root:49,bpm:140,bpc:2,plp:1400,
+     ch:[[0,[3,7,10,14]],[-4,[8,12,15,19]],[3,[7,10,14,15]],[-2,[10,14,17,22]]],g:.95}]},
+   {id:'bt5',name:'Brume dorée',desc:'Trap chill lumineuse, Rhodes, 136 BPM (68 ressenti)',scn:'memo',L:[{t:'groove',style:'trap',inst:'rhodes',lead:'plk',pad:1,root:52,bpm:136,bpc:2,
+     ch:[[0,[4,7,11,14]],[4,[7,11,14,16]],[-3,[7,12,16,19]],[5,[9,12,16,19]]],g:1.1}]},
+   {id:'bt6',name:'Soleil de juillet',desc:'Afro-pop, marimba et percussions, 102 BPM',scn:'mer',L:[{t:'groove',style:'afro',inst:'mrb',lead:'plk',root:55,bpm:102,sw:.05,
+     ch:[[0,[4,7,11,14]],[-3,[7,12,16,19]],[5,[9,12,14,17]],[7,[11,14,17,19]]],g:1.05}]}
+  ]},
  {id:'nature',name:'Bruits de la nature',short:'Nature',c:'#9fd46e',kind:'nature',scn:'aube',ev:'Bonne',goal:'Pluie, orage, forêt, mer ou feu de camp, pour travailler comme pour la pause.',
   why:'Les sons naturels reposent l\'attention et aident à récupérer après un stress, mieux que les bruits de la ville.',
   tracks:[

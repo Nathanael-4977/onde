@@ -425,6 +425,105 @@ const B={
    return t+s16*(s%2?1-sw:1+sw); // swing : la croche « en l'air » arrive un peu en retard
   });
  },
+ /* Groove : pop douce, boom-bap, trap « cloud » ou afro-pop, sans paroles.
+    Le morceau suit une forme de 32 mesures qui se répète en changeant : intro (4) · couplet (8) · refrain (8) · pont (4) · refrain (8) ;
+    au tour suivant, l'intro devient un couplet. Les éléments entrent et sortent selon la partie ; une petite mélodie est
+    inventée au premier refrain puis légèrement modifiée à chaque retour ; avant chaque changement de partie, la batterie
+    s'arrête net ou joue un roulement ; quelques coupes et notes de passage tombent au hasard. */
+ groove(o,p,L){
+  const out=G(p.g??1);amWrap(out,o,p,L);
+  const mix=F('lowpass',p.lp||9000,.5);chain(mix,out);
+  const bus=G(1),rv=reverb();chain(bus,mix);chain(bus,rv,G(.26),mix);
+  const dr=G(1);chain(dr,mix);chain(dr,G(.07),rv);
+  const sty=p.style,tr=sty==='trap',bb=sty==='boombap',af=sty==='afro',pop=sty==='pop';
+  const s16=60/p.bpm/4,sw=p.sw||0,CH=p.ch,bpc=p.bpc||1,r=p.root;
+  const lb=G(1),dl=A.createDelay(1),fb=G(.28);dl.delayTime.value=s16*3;chain(lb,bus);chain(lb,dl,fb,dl);chain(dl,F('lowpass',2600,.5),G(.3),bus); // écho de la mélodie
+  L.pulse={t0:A.currentTime+.15,per:s16*(tr?16:8),amp:.35};
+  const on=(m,i)=>m[i%m.length]==='x',gap=(m,s)=>{for(let k=1;k<=16;k++)if(on(m,s+k))return k;return 16};
+  const D={pop:['x.......x.x.....','....x.......x...','x.x.x.x.x.x.x.x.','x..x..x.x.....x.'],
+   boombap:['x......x..x.....','....x.......x...','x.x.x.x.x.x.x.x.','x......x..x.....'],
+   trap:['x......x..x.....','........x.......','x.x.x.x.x.x.x.x.','x......x..x.....'],
+   afro:['x...x...x...x...','....x.......x...','x.x.x.x.x.x.x.x.','x..x...x..x.x...']}[sty];
+  const K=p.kick||D[0],SN=p.sn||D[1],HH=D[2],BS=p.bass||D[3];
+  /* batterie */
+  const kick=(t,v)=>{const x=A.createOscillator();x.frequency.setValueAtTime(tr?75:125,t);x.frequency.exponentialRampToValueAtTime(46,t+(tr?.05:.09));chain(x,F('lowpass',tr?500:900,.7),env(t,tr?.22:.34,.002,v),dr);x.start(t);x.stop(t+.4);
+   chain(shot('white',t,.012),F('bandpass',2800,1),env(t,.008,.0005,v*.22),dr)}; // le petit « clic » qui donne du punch
+  const snare=(t,v)=>{chain(shot('white',t,.24),F('bandpass',bb?1900:2300,.8),env(t,bb?.15:.19,.001,v),P(rnd(-.08,.08)),dr);
+   const x=A.createOscillator();x.type='triangle';x.frequency.setValueAtTime(205,t);x.frequency.exponentialRampToValueAtTime(160,t+.07);chain(x,env(t,.1,.001,v*.55),dr);x.start(t);x.stop(t+.12);
+   chain(shot('white',t,.3),F('bandpass',2000,.7),env(t,.26,.002,v*.22),rv)};
+  const clap=(t,v)=>[0,.011,.023].forEach((dt,i)=>chain(shot('white',t+dt,.14),F('bandpass',1450,1.1),env(t+dt,i<2?.014:.13,.001,v),dr));
+  const hat=(t,v,d=.028)=>chain(shot('white',t,d+.03),F('highpass',7200,.7),env(t,d,.001,v),P(rnd(-.3,.3)),dr);
+  const rim=(t,v)=>{chain(shot('white',t,.03),F('bandpass',2400,2.2),env(t,.03,.001,v),dr);const x=A.createOscillator();x.frequency.value=520;chain(x,env(t,.045,.001,v*.5),dr);x.start(t);x.stop(t+.06)};
+  const conga=(t,f,v)=>{const x=A.createOscillator();x.frequency.setValueAtTime(f*1.25,t);x.frequency.exponentialRampToValueAtTime(f,t+.03);chain(x,env(t,.24,.002,v),P(rnd(-.45,.45)),dr);x.start(t);x.stop(t+.27)};
+  const shaker=(t,v)=>chain(shot('white',t,.07),F('bandpass',6200,1.4),env(t,.055,.01,v),P(rnd(-.2,.2)),dr);
+  /* basse : 808 qui glisse en trap, basse ronde ailleurs */
+  const bass=(t,m,d,v)=>{
+   if(tr){const x=A.createOscillator();x.frequency.setValueAtTime(mtof(m)*1.07,t);x.frequency.exponentialRampToValueAtTime(mtof(m),t+.07);chain(x,env(t,d,.004,v),bus);x.start(t);x.stop(t+d+.05);
+    const y=A.createOscillator();y.type='triangle';y.frequency.value=mtof(m)*2;chain(y,F('lowpass',420,.7),env(t,d*.5,.004,v*.14),bus);y.start(t);y.stop(t+d+.05);return}
+   const x=A.createOscillator(),f=F('lowpass',700,2);x.type='triangle';x.frequency.value=mtof(m);f.frequency.setValueAtTime(900,t);f.frequency.exponentialRampToValueAtTime(260,t+d*.7);chain(x,f,env(t,d,.008,v),bus);x.start(t);x.stop(t+d+.05);
+   const y=A.createOscillator();y.frequency.value=mtof(m);chain(y,env(t,d,.01,v*.7),bus);y.start(t);y.stop(t+d+.05)};
+  /* instruments d'accords et de mélodie */
+  const gtr=(m,t,v,d=.85)=>{const x=A.createOscillator(),f=F('lowpass',3200,1.1);x.type='sawtooth';x.frequency.value=mtof(m);f.frequency.setValueAtTime(3400,t);f.frequency.exponentialRampToValueAtTime(450,t+d*.6);chain(x,f,env(t,d,.003,v),P(rnd(-.3,.3)),bus);x.start(t);x.stop(t+d+.05)};
+  const strum=(ns,t,v,up)=>(up?ns.slice(1).reverse():ns).forEach((m,i)=>gtr(m,t+i*.013,v*(up?.6:1)));
+  const mrb=(m,t,v,o2=bus)=>{const f=mtof(m);[[1,1,.55],[3.99,.22,.14],[9.8,.05,.05]].forEach(([k,a,d])=>{const x=A.createOscillator();x.frequency.value=f*k;chain(x,env(t,d,.002,v*a),P(rnd(-.4,.4)),o2);x.start(t);x.stop(t+d+.1)})};
+  const bell=(m,t,v)=>{const f=mtof(m);[[1,1,1.5],[2.76,.16,.45],[5.4,.05,.22]].forEach(([k,a,d])=>{const x=A.createOscillator();x.frequency.value=f*k;chain(x,env(t,d,.004,v*a),lb);x.start(t);x.stop(t+d+.1)})};
+  const plk=(m,t,v)=>{const x=A.createOscillator();x.type='triangle';x.frequency.value=mtof(m);chain(x,F('lowpass',2600,.7),env(t,.5,.004,v),P(rnd(-.25,.25)),lb);x.start(t);x.stop(t+.55)};
+  const pad=(ns,t,d,v)=>{const f=F('lowpass',p.plp||1300,.5),e=A.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+.9);e.gain.setValueAtTime(v,t+Math.max(1,d-.3));e.gain.linearRampToValueAtTime(0,t+d+.9);chain(f,e,bus);e.connect(rv);
+   ns.forEach(m=>{for(const dt of[-9,9]){const x=A.createOscillator();x.type='sawtooth';x.frequency.value=mtof(m);x.detune.value=dt;x.connect(f);x.start(t);x.stop(t+d+1)}})};
+  const lead=(m,t,v)=>p.lead==='plk'?plk(m,t,v):p.lead==='mrb'?mrb(m,t,v*1.3,lb):p.lead==='rh'?kNote(lb,true,m,t,v*.8):bell(m,t,v);
+  /* forme et mélodie */
+  const secAt=b=>{const c=Math.floor(b/32),x=b%32;return x<4?(c?'V':'I'):x<12?'V':x<20?'C':x<24?'B':'C'};
+  const PS=p.minor?[0,3,5,7,10]:[0,2,4,7,9],pn=d=>r+12+PS[((d%5)+5)%5]+12*Math.floor(d/5);
+  const mk=dens=>{const m=[];let d=5+(Math.random()*3|0);for(let i=0;i<16;i++){if(Math.random()<dens&&!(i%2&&Math.random()<.45)){d=Math.max(2,Math.min(10,d+[-2,-1,-1,0,1,1,2][Math.random()*7|0]));m.push(d)}else m.push(null)}return m};
+  const mut=m=>m.map(x=>Math.random()>.22?x:x==null?(Math.random()<.35?5+(Math.random()*3|0):null):Math.random()<.4?null:Math.max(2,Math.min(10,x+(Math.random()<.5?1:-1))));
+  const hook=mk(p.ld||.42);let mot=null,sec='',fill=null,skipH=0,n=0;
+  sched(L,t=>{
+   const s=n%16,bar=Math.floor(n/16),[b,vc]=CH[Math.floor(bar/bpc)%CH.length],ns=vc.map(k=>r+k),first=bar%bpc===0;
+   if(s===0){
+    const ns2=secAt(bar);
+    if(ns2!==sec){sec=ns2;mot=sec==='C'?mut(hook):sec==='B'?mk((p.ld||.42)*.55):null}
+    const edge=secAt(bar+1)!==sec;
+    fill=edge&&bar%32!==3?(Math.random()<.45?'stop':'fill'):(sec!=='I'&&Math.random()<.06?'cut':null);
+   }
+   const E={I:{k:0,s:0,h:1,b:bar%32>=2?1:0},V:{k:1,s:1,h:1,b:1},C:{k:1,s:1,h:2,b:1},B:{k:0,s:0,h:1,b:1}}[sec]; // intro : la basse entre à la 3e mesure ; pont : sans grosse caisse ni caisse claire
+   const brk=fill&&s>=12&&fill!=='fill',fl=fill==='fill'&&s>=12;
+   /* accords */
+   if(p.inst==='gtr'){if(on(p.strum||'x..x..x...x.x...',s))strum(ns,t,sec==='I'?.05:sec==='B'?.055:.06,s%4!==0)}
+   else if(p.inst==='pad'){if(first&&s===0)pad(ns,t,bpc*16*s16,sec==='C'?.022:.018)}
+   else if(p.inst==='mrb'){if(on(p.cp||'x..x..x.x..x.x..',s))mrb(ns[(s>>1)%ns.length]+(Math.random()<.2?12:0),t,.085)}
+   else if(first&&s===0)ns.forEach((m,i)=>kNote(bus,p.inst!=='felt',m,t+.02+i*rnd(.02,.05),.075));
+   else if(s===10&&Math.random()<.45)ns.slice(1).forEach((m,i)=>kNote(bus,p.inst!=='felt',m,t+i*.03,.045));
+   if(p.pad&&sec==='C'&&first&&s===0)pad(ns,t,bpc*16*s16,.012);
+   /* mélodie : seulement au refrain et, plus rare, au pont */
+   if(mot&&s%2===0){const d=mot[(bar%2)*8+s/2];if(d!=null)lead(pn(d),t+rnd(0,.012),(sec==='C'?.05:.035)*rnd(.85,1.05))}
+   /* basse */
+   if(E.b&&!brk&&(on(BS,s)||(tr&&on(K,s)))&&(E.b===1||s===0)){
+    let m=r+b-12;const nb=CH[Math.floor((bar+1)/bpc)%CH.length][0];
+    if(s>=13&&(bar+1)%bpc===0&&Math.random()<.4)m=r+nb-12+(Math.random()<.5?1:-1); // note de passage vers l'accord suivant
+    else if(s&&!tr&&Math.random()<.22)m+=Math.random()<.5?12:7;
+    const g=tr?gap(K,s):gap(BS,s);bass(t,m,s16*Math.min(g,tr?12:6)*.92,tr?.17:.12);
+   }
+   /* batterie */
+   if(fl){ // roulement avant la partie suivante
+    if(bb)snare(t,.035+.02*(s-12));else if(tr){for(let k=0;k<(s>13?3:2);k++)hat(t+k*s16/(s>13?3:2),.03+.01*(s-12))}
+    else if(af)conga(t,[300,260,220,190][s-12],.09);else conga(t,[190,160,135,115][s-12],.12);
+   }else if(!brk){
+    if(E.k&&on(K,s))kick(t,(s===0?.55:.45)*rnd(.92,1.04));
+    if(E.s&&on(SN,s)){if(tr||af)clap(t,af?.06:.11);else snare(t,.12);if(pop)clap(t,.04)}
+    else if(E.s&&bb&&(s===7||s===15)&&Math.random()<.22)snare(t,.03); // notes fantômes du boom-bap
+    if(E.h&&!skipH){
+     if(tr&&E.h===2&&s%4===2&&Math.random()<.22){const k=Math.random()<.5?3:4;for(let i=0;i<k;i++)hat(t+i*s16*2/k,.022+.008*i);skipH=1} // roulement de charleston (triolet ou triples croches)
+     else if(on(HH,s))hat(t,(s%4===0?.05:.035)*rnd(.75,1.1));
+     else if(E.h===2&&(pop||tr))hat(t,.018*rnd(.7,1.1));
+     if((pop||bb)&&E.h===2&&s===14&&Math.random()<.6)hat(t,.03,.18); // charleston ouvert
+    }else if(skipH)skipH--;
+    if(af){if(E.h)shaker(t,(s%2?.035:.02)*rnd(.8,1.1));if(sec!=='I'&&on('x..x..x...x.x...',s))conga(t,s%8<4?260:200,.08);if(E.s&&on('...x..x.....x...',s))rim(t,.05)}
+    if(bb&&sec==='C'&&s===6&&Math.random()<.3)rim(t,.04);
+   }
+   n++;
+   return t+s16*(s%2?1-sw:1+sw);
+  });
+ },
  /* Piano feutré (k:'felt') ou piano électrique type Rhodes (k:'rhodes') : des accords posés doucement,
     égrenés comme à la main, et quelques notes rares, toujours prises dans l'accord : pas de mélodie qui accroche. */
  keys(o,p,L){
