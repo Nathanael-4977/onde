@@ -167,6 +167,9 @@ select{width:100%;min-height:48px;border-radius:14px;border:1px solid #ffffff24;
 .mxr small{font-weight:500;color:var(--mut);font-size:.8rem}
 .mxr.off label{color:#ffffff99}
 .mxm{padding:6px 0 10px;border-bottom:1px solid #ffffff14;margin-bottom:6px}
+.mxsr{margin:0 0 4px}
+.hint.mxs{margin:2px 0 12px;color:var(--ink)}
+.hint.mxs b{color:var(--hue)}
 .mxf{display:flex;gap:8px;margin-top:12px}
 .mxf input{flex:1;min-height:46px;border-radius:14px;border:1px solid #ffffff2e;background:#14303a;padding:0 14px;font-size:16px}
 .nal{display:flex;align-items:center;gap:12px;flex-wrap:wrap}

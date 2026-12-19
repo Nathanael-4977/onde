@@ -37,7 +37,7 @@ const sceneOf=tr=>tr.scn||tr.pl.scn||tr.pl.id;
 function buildMixes(){
  MIXPL.tracks.forEach(t=>delete TR[t.id]);
  MIXPL.tracks=(st.mixes||[]).filter(m=>TR[m.base]).map(m=>{const b=TR[m.base],ad=AMB.filter(a=>m.amb[a.id]).map(a=>a.n.toLowerCase());
-  return{id:m.id,name:m.name,desc:b.name+(ad.length?' + '+ad.join(', '):''),pl:MIXPL,L:b.L,bin:b.bin,scn:sceneOf(b),amb:m.amb,mt:m.mt??1,base:m.base}});
+  return{id:m.id,name:m.name,desc:b.name+(ad.length?' + '+ad.join(', '):''),pl:MIXPL,L:b.L,bin:b.bin,scn:SCN[m.scn]?m.scn:sceneOf(b),amb:m.amb,mt:m.mt??1,base:m.base}});
  MIXPL.tracks.forEach(t=>TR[t.id]=t);
 }
 const allPL=()=>MIXPL.tracks.length?[...PL,MIXPL]:PL;
@@ -49,6 +49,7 @@ function fix(){
  st.voice.vol=Math.max(0,Math.min(1,+st.voice.vol||0));st.voice.rate=Math.max(.6,Math.min(1.15,+st.voice.rate||VOICE0.rate));st.voice.off=!!st.voice.off;if(typeof st.voice.uri!=='string')st.voice.uri='';
  if((+st.v||1)<3&&st.voice.rate===.85)st.voice.rate=VOICE0.rate; // ancienne valeur par défaut, jamais modifiée
  if(!HIIT[st.hiit])st.hiit='30-15';
+ if(st.sur&&!(typeof st.sur.mt0==='number'&&st.sur.amb&&SURPRISES.some(x=>x.id===st.sur.id)))delete st.sur;
  st.lum=Math.max(.3,Math.min(1,+st.lum||1));if(!['off','auto','on'].includes(st.warmL))st.warmL='off';st.pulseV=st.pulseV!==false;
  if(!Array.isArray(st.notes))st.notes=[];
  st.notes=st.notes.filter(n=>n&&typeof n.text==='string'&&n.text.trim()).map(n=>({id:String(n.id||uid()),t:+n.t||Date.now(),text:n.text.slice(0,500),goal:typeof n.goal==='string'?n.goal:'',sid:String(n.sid||''),done:!!n.done}));
@@ -202,6 +203,7 @@ function choose(tr){
  if(run.sp)resetTimer();
  const prev=cur?cur.tr:phaseTrack();
  st.last[p.id]=tr.id;view=p.id;
+ if(SUR){if(!tr.amb){st.mixT=SUR.mt0;setTrk()}SUR=null;delete st.sur}
  if(tr.amb){st.amb={...tr.amb};st.mixT=tr.mt;setTrk()}
  else if(prev&&prev.amb){st.amb={};st.mixT=1;setTrk()}
  if((k==='soir'||k==='sport')&&MODES[st.mode]){st.mode='libre';resetTimer();toast(k==='sport'?'Minuteur coupé : le chrono compte ton temps d\'effort.':'Minuteur coupé : écoute libre pour la détente.')}
@@ -379,6 +381,7 @@ function mixBadge(){const n=Object.keys(st.amb).length;$('#mixN').hidden=!n;$('#
 function renderMixer(){
  const tr=cur?cur.tr:phaseTrack();
  $('#mxCur').textContent=tr?tr.name:'Silence';$('#mxT').value=st.mixT;
+ surLine();
  $('#mxList').innerHTML=AMB.map(a=>{const v=st.amb[a.id]||0;return`<div class="mxr${v?'':' off'}"><label for="mx-${a.id}">${esc(a.n)}<small>${v?Math.round(v*100)+' %':'Coupé'}</small></label><input type="range" id="mx-${a.id}" data-a="${a.id}" min="0" max="1" step="0.01" value="${v}"></div>`}).join('');
 }
 $('#mxList').addEventListener('input',e=>{
@@ -399,17 +402,35 @@ function comfortUI(){
 }
 $('#warm').oninput=e=>{st.warm=+e.target.value;setWarm();$('#warmV').textContent=warmLab(st.warm);save()};
 $('#move').onchange=e=>{st.move=e.target.checked;setMove();comfortUI();save()};
-$('#mxZero').onclick=()=>{st.amb={};st.mixT=1;setTrk();ambSync();renderMixer();mixBadge();save()};
+/* Surprise : un mélange d'ambiances tiré au hasard (jamais deux fois le même de suite), avec son paysage.
+   Sur une musique, la musique baisse un peu sous les ambiances. Sur un son de nature, on passe au son de nature
+   de la même scène (pour ne pas mélanger la mer et un café), un peu baissé, avec les ambiances par-dessus. */
+let SUR=st.sur||null,surLast=''; // gardé dans les réglages : après un rechargement, on sait encore quel volume remettre
+function surLine(){
+ const p=$('#mxSurN');p.hidden=!SUR;if(!SUR)return;
+ p.innerHTML=`<b>${esc(SUR.n)}</b> : ${esc(Object.keys(SUR.amb).map(id=>AMB.find(a=>a.id===id).n.toLowerCase()).join(', '))}. Touche encore « Surprise » pour une autre ambiance.`;
+}
+$('#mxSur').onclick=()=>{
+ let tr=cur?cur.tr:phaseTrack();const nat=tr&&tr.pl.kind==='nature';
+ const pool=SURPRISES.filter(s=>s.id!==surLast&&(!nat||s.nat)),s=pool[Math.random()*pool.length|0];surLast=s.id;
+ const mt0=SUR?SUR.mt0:st.mixT;
+ if(nat&&tr.id!==s.nat){choose(TR[s.nat]);tr=TR[s.nat]}
+ else if(!run.on&&!NI.on)start();
+ st.amb={...s.amb};st.mixT=nat?.8:s.mt;setTrk();ambSync();
+ SUR=st.sur={...s,tr:tr?tr.id:'',mt0};
+ renderMixer();mixBadge();save();ui();
+};
+$('#mxZero').onclick=()=>{if(SUR){SUR=null;delete st.sur;ui()}st.amb={};st.mixT=1;setTrk();ambSync();renderMixer();mixBadge();save()};
 $('#mxSave').onclick=()=>{
  const base=cur?cur.tr:phaseTrack();
  if(base&&['medit','sport'].includes(base.pl.kind)){toast('Les séances guidées et les rythmes de sport ne s\'enregistrent pas en mélange.');return}
  if(!Object.keys(st.amb).length&&st.mixT===1){toast('Ajoute d\'abord une ambiance.');return}
- const f=$('#mxForm');f.hidden=false;$('#mxName').value='Mélange '+(st.mixes.length+1);$('#mxName').select();$('#mxName').focus();
+ const f=$('#mxForm');f.hidden=false;$('#mxName').value=SUR?SUR.n:'Mélange '+(st.mixes.length+1);$('#mxName').select();$('#mxName').focus();
 };
 $('#mxForm').onsubmit=e=>{
  e.preventDefault();const name=$('#mxName').value.trim()||'Mélange '+(st.mixes.length+1);
  const tr=cur?cur.tr:phaseTrack()||TR[st.work],base=tr.base||tr.id;
- const m={id:'x'+Date.now().toString(36),name,base,amb:{...st.amb},mt:st.mixT};
+ const m={id:'x'+Date.now().toString(36),name,base,amb:{...st.amb},mt:st.mixT};if(SUR)m.scn=SUR.scn;
  st.mixes.push(m);buildMixes();$('#mxForm').hidden=true;saveNow();renderList();ui();
  toast('Mélange enregistré dans « Mes mélanges ».');
 };
@@ -613,6 +634,7 @@ const durL=p=>p.kind==='break'?'10 min':p.kind==='soir'||p.kind==='sport'?'Sans 
 const tag=t=>t.bin&&st.out==='hp'?'<span class="tag">Casque</span>':'';
 let rndScene=null;
 function sceneFor(tr){
+ if(SUR&&SUR.tr===tr.id&&st.land!=='heure')return SUR.scn; // le paysage suit le mélange Surprise
  if(st.land==='auto')return sceneOf(tr);
  if(st.land==='heure')return sceneHour();
  if(st.land==='hasard'){if(!rndScene||rndScene.tr!==tr.id){const ids=Object.keys(SCN);rndScene={tr:tr.id,id:ids[Math.random()*ids.length|0]}}return rndScene.id}

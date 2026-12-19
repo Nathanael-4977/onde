@@ -411,17 +411,24 @@ function layers(bus,list){return list.map(p=>{const L={s:[],tm:[]};try{
 function playTrack(tr,force){
  ctx();
  if(cur&&cur.tr===tr&&!force)return;
- if(cur)fadeOut(cur,force?1.5:3);
+ const X=cur?(force?1.5:2):(force?2:4); // fondu enchaîné de 2 s entre deux sons ; montée plus lente quand rien ne jouait
+ if(cur)fadeOut(cur,X);
  cur=null;
  if(!tr){media();return}
- const bus=G(0),t=AC.currentTime;bus.connect(trkG);
- bus.gain.setValueAtTime(0,t);bus.gain.linearRampToValueAtTime(1,t+(force?2:4));
+ const bus=G(0);bus.connect(trkG);
+ eqFade(bus.gain,1,X);
  cur={tr,bus,Ls:layers(bus,tr.L)};
  evoStart();
  media();
 }
+/* Fondu à puissance constante : le son qui arrive suit un sinus, celui qui part un cosinus.
+   La somme des deux garde le même niveau, sans creux au milieu ni à-coup (12 petites rampes, aucun saut de valeur). */
+function eqFade(p,to,d){
+ const t=AC.currentTime,v0=p.value;p.cancelScheduledValues(t);p.setValueAtTime(v0,t);
+ for(let i=1;i<=12;i++){const x=i/12,k=to>v0?Math.sin(x*Math.PI/2):1-Math.cos(x*Math.PI/2);p.linearRampToValueAtTime(v0+(to-v0)*k,t+d*x)}
+}
 function fadeOut(c,d=3){
- const t=AC.currentTime,g=c.bus.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+d);
+ eqFade(c.bus.gain,0,d);
  c.Ls.forEach(L=>{L.dead=true});
  setTimeout(()=>{stopLs(c.Ls);c.bus.disconnect()},d*1000+300);
 }

@@ -96,6 +96,20 @@ const PL=[
   ]}
 ];
 /* « Mes mélanges » : remplie à partir des mélanges enregistrés (voir js/app.js). */
+/* Mélanges « Surprise » du mixeur : 2 ou 3 ambiances qui vont ensemble, jamais deux bruits colorés à la fois,
+   volumes modérés, mesurés : jamais plus fort qu'un son seul. mt : volume du son principal ; scn : paysage ;
+   nat : le son de nature qui va avec (si le son en cours est déjà un son de nature, la surprise passe à celui-là). */
+const SURPRISES=[
+ {id:'orage',nat:'n1',n:'Cabane sous l\'orage',amb:{rain:.74,thunder:.6,fire:.38},mt:.65,scn:'orage'},
+ {id:'foret',nat:'n2',n:'Matin en forêt',amb:{birds:.74,stream:.54,wind:.34},mt:.75,scn:'aube'},
+ {id:'cafe',n:'Café pluvieux',amb:{cafe:.7,rain:.48},mt:.8,scn:'lect'},
+ {id:'feu',nat:'n5',n:'Nuit près du feu',amb:{fire:.74,crickets:.5,wind:.22},mt:.7,scn:'feu'},
+ {id:'neige',nat:'n6',n:'Vent sur la neige',amb:{wind:.74,brown:.36},mt:.75,scn:'neige'},
+ {id:'mer',nat:'n3',n:'Bord de mer calme',amb:{waves:.7,wind:.26},mt:.75,scn:'mer'},
+ {id:'ete',nat:'n4',n:'Nuit d\'été',amb:{crickets:.6,stream:.36,wind:.24},mt:.75,scn:'ete'},
+ {id:'sousbois',nat:'n2',n:'Pluie dans les sous-bois',amb:{rain:.54,stream:.36,birds:.3},mt:.75,scn:'pause'},
+ {id:'plage',nat:'n3',n:'Feu sur la plage',amb:{waves:.58,fire:.48,wind:.18},mt:.7,scn:'soir'}
+];
 const MIXPL={id:'mix',name:'Mes mélanges',short:'Mélanges',c:'#ffb86b',kind:'work',scn:'desert',tracks:[]};
 
 /* Ambiances du mixeur : elles s'ajoutent par-dessus le son en cours. */

@@ -47,7 +47,7 @@ $('#bkM').addEventListener('click',e=>{
  if(run.on)pause();
  if(how==='merge')bkMerge(im);
  else{st=Object.assign(DEF(),im);hideBilan()}
- fix();resetTimer();saveNow();closeM('#bkM');applyState();
+ fix();SUR=st.sur||null;resetTimer();saveNow();closeM('#bkM');applyState();
  toast(how==='merge'?'Sauvegarde fusionnée avec tes données.':'Tes données ont été remplacées par la sauvegarde.');
 });
 

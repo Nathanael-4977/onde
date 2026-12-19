@@ -149,6 +149,8 @@
  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mixTt">
   <header><h2 id="mixTt">Mixeur</h2><button class="gl ic x" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>
   <p class="hint top0">Ajoute des ambiances par-dessus le son en cours et règle chacune. Par exemple : Flux bêta avec un peu de pluie et de feu de bois. Tu peux ensuite enregistrer ton mélange : il apparaît dans « Mes mélanges ».</p>
+  <div class="row mxsr"><button class="gl soft" id="mxSur" title="Un mélange d'ambiances au hasard, avec son paysage"><svg viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1L5 10.5l5.1-1.9z" fill="currentColor"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="currentColor"/></svg>Surprise</button></div>
+  <p class="hint mxs" id="mxSurN" aria-live="polite" hidden></p>
   <div class="mxr mxm"><label for="mxT">Son principal<small id="mxCur"></small></label><input type="range" id="mxT" min="0" max="1.2" step="0.01"></div>
   <div class="mxl" id="mxList"></div>
   <div class="row"><button class="gl soft" id="mxZero">Tout enlever</button><button class="gl soft" id="mxSave">Enregistrer ce mélange</button></div>
