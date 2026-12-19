@@ -203,7 +203,11 @@ const EXO=[
 /* Noms des paysages (réglage « Paysage »). */
 const SCNN={focus:'Montagnes au couchant',agite:'Dunes dorées',memo:'Lac sous la lune',lect:'Pluie rose',crea:'Aurore boréale',pause:'Forêt de lumière',soir:'Océan de lune',
  orage:'Orage',aube:'Aube',mer:'Côte de granit rose',ete:'Nuit d\'été',feu:'Feu de camp',neige:'Neige',desert:'Voie lactée',
- jour:'Collines au grand jour',sport:'Sommets au lever du jour',medit:'Étang dans la brume'};
+ jour:'Collines au grand jour',sport:'Sommets au lever du jour',medit:'Étang dans la brume',
+ cimes:'Sommets sous les étoiles',alpin:'Lac alpin de nuit',observ:'Observatoire',vallee:'Vallée brumeuse',canyon:'Canyon sous le croissant',sapins:'Sapins sous la pluie'};
+/* Groupes du menu rapide des paysages */
+const SCNG=[['Nuit',['cimes','alpin','observ','canyon','sapins','soir','memo','desert','crea','ete','neige','feu','orage','medit']],
+ ['Crépuscule et jour',['vallee','focus','agite','mer','lect','aube','pause','jour','sport']]];
 
 /* Niveau de preuve ; g = groupe d'affichage (0 bien établi, 1 mitigé, 2 non prouvé). */
 const LV={Solide:100,Bonne:75,'Modérée':50,'Mitigé':35,'Préliminaire':25,'Non prouvé':6};

@@ -634,10 +634,10 @@ const durL=p=>p.kind==='break'?'10 min':p.kind==='soir'||p.kind==='sport'?'Sans 
 const tag=t=>t.bin&&st.out==='hp'?'<span class="tag">Casque</span>':'';
 let rndScene=null;
 function sceneFor(tr){
- if(SUR&&SUR.tr===tr.id&&st.land!=='heure')return SUR.scn; // le paysage suit le mélange Surprise
+ if(SUR&&SUR.tr===tr.id&&(st.land==='auto'||st.land==='hasard'))return SUR.scn; // le paysage suit le mélange Surprise, sauf si un décor a été choisi
  if(st.land==='auto')return sceneOf(tr);
  if(st.land==='heure')return sceneHour();
- if(st.land==='hasard'){if(!rndScene||rndScene.tr!==tr.id){const ids=Object.keys(SCN);rndScene={tr:tr.id,id:ids[Math.random()*ids.length|0]}}return rndScene.id}
+ if(st.land==='hasard'){if(!rndScene||rndScene.tr!==tr.id){const ids=Object.keys(SCN).filter(k=>k!==scnId);rndScene={tr:tr.id,id:ids[Math.random()*ids.length|0]}}return rndScene.id}
  return st.land;
 }
 function renderList(){
@@ -682,7 +682,7 @@ function ui(){
  $('#skip').hidden=!m||!!run.sp;$('#skipL').textContent=run.phase==='work'?'Passer à la pause':'Reprendre le travail';
  const pr=(sel,v)=>$$(sel+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(v)));
  pr('#modeSeg',st.mode);pr('#intSeg',st.int);pr('#outSeg',st.out);pr('#stopSeg',st.stop);pr('#rfSeg',st.rf);
- $('#landH').hidden=st.land!=='heure';
+ $('#landH').hidden=st.land!=='heure';if($('#land').value!==st.land)$('#land').value=st.land;if(!$('#landPop').hidden)landUI();
  $('#outHint').textContent=OUTH[st.out];
  const playId=cur&&run.on?cur.tr.id:null,playPl=playId?TR[playId].pl.id:null;
  $$('.pr').forEach(li=>{li.classList.toggle('open',li.dataset.pl===view);li.querySelector('.eq').innerHTML=li.dataset.pl===playPl?ICW:''});
@@ -781,7 +781,7 @@ $('#wl').onchange=e=>{st.wl=e.target.checked;save();lockScreen()};
 $('#land').onchange=e=>{st.land=e.target.value;rndScene=null;save();ui()};
 $('#brk').onchange=e=>{st.brk=e.target.value;if(st.brk!=='none')st.last[TR[st.brk].pl.id]=st.brk;if(run.on&&run.phase==='break'&&TM())playTrack(phaseTrack());save();ui()};
 /* Liste des raccourcis : une seule source pour la fenêtre (bouton en haut, touche ?) et les Réglages. */
-const KEYS=[['Espace','Lecture ou pause, en fondu'],['S','Démarrer vite ; sans objectif écrit, les 5 minutes sans pression'],['T','Noter une pensée qui te distrait'],['P','Pause active ou respiration'],['M','Couper ou remettre le son, en douceur'],['N','Son suivant de la playlist'],['F','Plein écran'],['Z','Mode Zen : seulement le paysage et le cadran'],['?','Afficher cette liste'],['Échap','Fermer']];
+const KEYS=[['Espace','Lecture ou pause, en fondu'],['S','Démarrer vite ; sans objectif écrit, les 5 minutes sans pression'],['T','Noter une pensée qui te distrait'],['P','Pause active ou respiration'],['M','Couper ou remettre le son, en douceur'],['N','Son suivant de la playlist'],['F','Plein écran'],['Z','Mode Zen : seulement le paysage et le cadran'],['B','Changer de paysage'],['?','Afficher cette liste'],['Échap','Fermer']];
 $$('[data-keys]').forEach(d=>d.innerHTML=KEYS.map(([k,t])=>`<div><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`).join(''));
 $('#openKeys').onclick=()=>openM('#keyM');
 /* Raccourcis : désactivés pendant la saisie d'un texte, dans une fenêtre ouverte et en mode nuit. */
@@ -791,6 +791,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(om){closeM('#'+om.id);return}
   if(!$('#lumPop').hidden){lumPop(false);return}
+  if(!$('#landPop').hidden){landPop(false);$('#landB').focus();return}
   if(ZEN.on){zen(false);return}
   if(psOpen()){psClose();return}
   if(ACT.forced)actClose();
@@ -808,6 +809,7 @@ document.addEventListener('keydown',e=>{
  else if(k==='f'){if(!$('#fs').hidden)toggleFS()}
  else if(k==='t'){e.preventDefault();psToggle()} // sans preventDefault, le « t » s'écrirait dans le champ qui vient de s'ouvrir
  else if(k==='m')toggleMute();
+ else if(k==='b'&&!ZEN.on)landPop($('#landPop').hidden);
  else if(k==='p')actKey();
  else if(k==='s')quickStart();
  else if(k==='z')zen(!ZEN.on);
@@ -819,7 +821,7 @@ const ZEN={on:false,t:0,h:0};
 function zen(on){
  if(on===ZEN.on||(on&&(NI.on||openModal())))return;
  ZEN.on=on;const d=document.documentElement;d.classList.toggle('zen',on);d.classList.remove('idle');
- $('#zenB').setAttribute('aria-pressed',on);lumPop(false);if(on&&psOpen())psClose();
+ $('#zenB').setAttribute('aria-pressed',on);lumPop(false);landPop(false);if(on&&psOpen())psClose();
  const h=$('#zenH');clearTimeout(ZEN.h);
  if(on){h.hidden=false;h.classList.remove('out');ZEN.h=setTimeout(()=>h.classList.add('out'),3500);zenIdle()}
  else{h.hidden=true;clearTimeout(ZEN.t)}
@@ -843,9 +845,19 @@ function lumUI(){
 }
 $$('[data-lum]').forEach(i=>i.addEventListener('input',e=>{st.lum=+e.target.value;lumApply();lumUI();save()}));
 $$('[data-warm]').forEach(sg=>sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.warmL=b.dataset.v;lumApply();lumUI();save()}));
-function lumPop(open){const p=$('#lumPop');if(open===!p.hidden)return;p.hidden=!open;$('#lumB').setAttribute('aria-expanded',open);if(open){lumUI();p.querySelector('input').focus()}}
+function lumPop(open){const p=$('#lumPop');if(open===!p.hidden)return;p.hidden=!open;$('#lumB').setAttribute('aria-expanded',open);if(open){landPop(false);lumUI();p.querySelector('input').focus()}}
 $('#lumB').onclick=e=>{e.stopPropagation();lumPop($('#lumPop').hidden)};
-document.addEventListener('pointerdown',e=>{if(!$('#lumPop').hidden&&!e.target.closest('#lumPop,#lumB'))lumPop(false)});
+document.addEventListener('pointerdown',e=>{if(!$('#lumPop').hidden&&!e.target.closest('#lumPop,#lumB'))lumPop(false);if(!$('#landPop').hidden&&!e.target.closest('#landPop,#landB'))landPop(false)});
+/* ---------- Menu rapide des paysages : change le décor sans toucher à la musique ---------- */
+function landFill(){
+ const g=$('#landGrid');if(g.dataset.ok)return;g.dataset.ok=1;
+ g.innerHTML=SCNG.map(([t,ids])=>`<span class="lab">${esc(t)}</span><div class="lgrid">${ids.filter(k=>SCN[k]).map(k=>`<button class="lth" data-v="${k}"><img alt="" data-th="${k}" width="144" height="90"><span>${esc(SCNN[k]||k)}</span></button>`).join('')}</div>`).join('');
+ const im=[...g.querySelectorAll('img[data-th]')];let i=0;const step=()=>{if(i>=im.length)return;im[i].src=thumb(im[i].dataset.th,144,90);i++;setTimeout(step,0)};step(); // vignettes peintes une à une, sans bloquer la page
+}
+function landUI(){$$('#landPop button[data-v]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===st.land);b.classList.toggle('now',b.classList.contains('lth')&&b.dataset.v===scnId&&st.land!==b.dataset.v)})}
+function landPop(open){const p=$('#landPop');if(open===!p.hidden)return;p.hidden=!open;$('#landB').setAttribute('aria-expanded',open);if(open){lumPop(false);landFill();landUI();(p.querySelector('.lth[aria-pressed=true]')||p.querySelector('[aria-pressed=true]')||p.querySelector('button')).focus({preventScroll:true})}}
+$('#landB').onclick=e=>{e.stopPropagation();landPop($('#landPop').hidden)};
+$('#landPop').onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;st.land=b.dataset.v;rndScene=null;save();ui()};
 $('#pulseV').onchange=e=>{st.pulseV=e.target.checked;save()};
 
 /* ---------- Aura qui suit le rythme ----------

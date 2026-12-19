@@ -11,7 +11,7 @@ Sons de concentration générés en direct dans le navigateur (Web Audio), sans 
 - **Pause active** : yeux (20-20-20), nuque, épaules, respiration (cohérence cardiaque, carré, 4-7-8)… Touche P pour respirer à tout moment.
 - **Mixeur** : ajoute pluie, feu, vagues, café… par-dessus le son, enregistre tes mélanges. Bouton « Surprise » : 9 ambiances toutes prêtes (Cabane sous l'orage, Café pluvieux, Nuit près du feu…) avec leur paysage. Changement de son en fondu enchaîné de 2 s. Confort d'écoute : chaleur (adoucit les aigus des bruits) et mouvement doux (le vent, les vagues, les oiseaux glissent lentement d'une enceinte à l'autre).
 - **Mode nuit** : son pour s'endormir qui baisse doucement (12 sons, dont tous les bruits de la nature), réveil progressif avec lever de soleil.
-- **Paysages** : un par playlist, au hasard, ou selon l'heure de la journée (aube, journée, couchant, nuit).
+- **Paysages** : 23 décors peints, dont 6 nuits sombres pour un deuxième écran (sommets sous les étoiles, lac alpin, observatoire, vallée brumeuse, canyon sous le croissant, sapins sous la pluie). Bouton paysage en haut (touche B) : change le décor en fondu sans couper la musique. Sinon : un par playlist, au hasard, ou selon l'heure de la journée.
 - **Écran de nuit** : mode Zen (seulement le paysage, le cadran et l'objectif), luminosité réglable, lumière chaude (toujours ou le soir), aura douce autour du cadran qui suit le tempo.
 - **Statistiques** : minutes par jour, heures de concentration, sons préférés, objectifs, mur des réalisations.
 - **Tes données** : sauvegarde complète en .json (export, puis import en fusionnant ou en remplaçant), tableau des sessions en CSV.
