@@ -896,7 +896,9 @@ function instHint(){
 if(!TOPWIN){$('#inst').hidden=false;$('#inst').lastChild.textContent='Ouvrir hors de Claude'}
 if(TOPWIN&&'serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'){
  const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l);
- navigator.serviceWorker.register('sw.js').catch(()=>{});
+ const had=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('Nouvelle version d\'Onde prête : recharge la page pour en profiter.')});
 }
 
 /* ---------- Cercle animé ---------- */
