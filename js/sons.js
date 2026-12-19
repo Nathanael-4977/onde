@@ -275,7 +275,7 @@ const B={
   chain(O(L,'sine',1/(s16*16*16)),G(lp*.55),arpF.frequency); // le filtre de l'arpège s'ouvre et se ferme en 16 mesures
   const K=p.kick||'x...x...x...x...',H=p.hat||'..x...x...x...x.',C=p.clap||'....x.......x...',BS=p.bass||'..x...x...x...x.',AR=p.arp||'x.x.x.x.x.x.x.x.';
   const on=(m,i)=>m[i%m.length]==='x',tickS=p.tick10?10:p.tickEvery||0;let nextTick=tickS?T0+tickS:Infinity;
-  const kick=(t,v)=>{v*=kv;const x=A.createOscillator();x.frequency.setValueAtTime(p.kf||125,t);x.frequency.exponentialRampToValueAtTime(44,t+.12);chain(x,F('lowpass',900,.7),env(t,.36,.002,v),out);x.start(t);x.stop(t+.4);
+  const kick=(t,v)=>{v*=kv;if(!OFF){const K=L.kicks||(L.kicks=[]);K.push(t);if(K.length>8)K.shift()}const x=A.createOscillator();x.frequency.setValueAtTime(p.kf||125,t);x.frequency.exponentialRampToValueAtTime(44,t+.12);chain(x,F('lowpass',900,.7),env(t,.36,.002,v),out);x.start(t);x.stop(t+.4);
    pump.gain.setValueAtTime(.4,t);pump.gain.setTargetAtTime(1,t+.02,s16*.9)}; // le reste se pousse un peu à chaque temps
   const hat=(t,v,d)=>chain(shot('white',t,d+.02),F('highpass',7500,.7),env(t,d,.001,v),P(rnd(-.3,.3)),out);
   const clap=(t,v)=>{[[0,.012,.6],[.012,.18,1]].forEach(([dt,d,k])=>chain(shot('white',t+dt,d+.02),F('bandpass',1500,1.1),env(t+dt,d,.001,v*k),out));chain(shot('white',t,.32),F('bandpass',1800,.8),env(t,.3,.002,v*.3),rv)};
@@ -323,6 +323,7 @@ const B={
   const out=G(p.g??1);amWrap(out,o,p,L);
   const bus=G(1),rv=reverb();chain(bus,G(.75),out);chain(bus,rv,G(.6),out);
   const beat=60/p.bpm,cl=beat*8,sc=SC[p.scale],T=TB[p.timbre];
+  L.pulse={t0:A.currentTime+.15,per:beat*2,amp:p.am?.5:.3}; // aura du cadran : une respiration tous les deux temps
   const pb=G(1),dl=A.createDelay(2),fb=G(.32);dl.delayTime.value=beat*.75;pb.connect(bus);chain(pb,dl,fb,dl);chain(dl,G(.45),rv);
   const nt=d=>p.root+sc[((d%7)+7)%7]+12*Math.floor(d/7);
   let prog=PROG[Math.random()*PROG.length|0],ci=0;
@@ -345,6 +346,7 @@ const B={
   const bus=G(1),rv=reverb(),lpv=p.lp||900,lp=F('lowpass',lpv,.6);chain(bus,lp,G(.7),out);chain(lp,rv,G(.8),out);
   chain(O(L,'sine',1/(p.fper||23)),G(lpv*.45),lp.frequency); // le filtre s'ouvre et se referme en une vingtaine de secondes
   const sc=SC[p.scale||'major'],cl=p.cl||14,pv=p.pv||.02,nt=d=>p.root+sc[((d%7)+7)%7]+12*Math.floor(d/7);
+  L.pulse={t0:A.currentTime+.15,per:cl/2,amp:p.am?.5:.3};
   let prog=PROG[Math.random()*PROG.length|0],ci=0;
   const voice=(m,t,d,v,w,pan)=>{
    const e=A.createGain(),rel=cl*.5;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+d*.4);e.gain.setValueAtTime(v,t+d*.75);e.gain.linearRampToValueAtTime(0,t+d+rel);chain(e,P(pan),bus);
@@ -367,6 +369,7 @@ const B={
   if(rh){const tr=G(1);chain(O(L,'sine',p.trem||4.2),G(.12),tr.gain);chain(bus,tr,out);chain(tr,rv,G(.45),out)} // léger trémolo du Rhodes
   else{const f=F('lowpass',p.lp||1500,.5);chain(bus,f,out);chain(f,rv,G(.6),out)} // le feutre étouffe les aigus
   const beat=60/p.bpm,cl=beat*8,sc=SC[p.scale||'major'],nt=d=>p.root+sc[((d%7)+7)%7]+12*Math.floor(d/7);
+  L.pulse={t0:A.currentTime+.15,per:beat*2,amp:p.am?.5:.3};
   let prog=PROG[Math.random()*PROG.length|0],ci=0;
   const bedF=F('lowpass',700,.5),bv=p.bed??.01;bedF.connect(bus);
   const bed=(d,t)=>[d,d+2,d+4].forEach((k,i)=>{ // une nappe très douce sous les notes, qui donne du corps

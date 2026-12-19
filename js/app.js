@@ -20,7 +20,7 @@ const NIGHT0={snd:'pluie',fade:30,al:true,time:'07:00',wsnd:'aube',ramp:20,keep:
 const VOICE0={uri:'',vol:.9,rate:.88,off:false};
 const DEF=()=>({v:SCHEMA,vol:.6,int:'moyenne',mode:'50',work:'f1',brk:'p1',day:today(),n:0,min:0,out:'sp',bal:0,stop:0,long:true,hist:{},last:{},
  amb:{},mixT:1,mixes:[],ses:[],land:'auto',evo:true,act:true,wl:false,exo:-1,goal:'',sv:'7',night:{...NIGHT0},
- notes:[],psF:'todo',rf:0,warm:0,move:false,voice:{...VOICE0},wallF:'all',hiit:'30-15'});
+ notes:[],psF:'todo',rf:0,warm:0,move:false,voice:{...VOICE0},wallF:'all',hiit:'30-15',lum:1,warmL:'off',pulseV:true});
 let st=DEF();
 const KEY='onde-v1';
 const SESMAX=4000;
@@ -49,6 +49,7 @@ function fix(){
  st.voice.vol=Math.max(0,Math.min(1,+st.voice.vol||0));st.voice.rate=Math.max(.6,Math.min(1.15,+st.voice.rate||VOICE0.rate));st.voice.off=!!st.voice.off;if(typeof st.voice.uri!=='string')st.voice.uri='';
  if((+st.v||1)<3&&st.voice.rate===.85)st.voice.rate=VOICE0.rate; // ancienne valeur par défaut, jamais modifiée
  if(!HIIT[st.hiit])st.hiit='30-15';
+ st.lum=Math.max(.3,Math.min(1,+st.lum||1));if(!['off','auto','on'].includes(st.warmL))st.warmL='off';st.pulseV=st.pulseV!==false;
  if(!Array.isArray(st.notes))st.notes=[];
  st.notes=st.notes.filter(n=>n&&typeof n.text==='string'&&n.text.trim()).map(n=>({id:String(n.id||uid()),t:+n.t||Date.now(),text:n.text.slice(0,500),goal:typeof n.goal==='string'?n.goal:'',sid:String(n.sid||''),done:!!n.done}));
  st.rf=[0,10,15,20].includes(+st.rf)?+st.rf:0;
@@ -164,7 +165,7 @@ function tick(){
  if(run.on&&run.stopAt&&Date.now()>=run.stopAt){run.stopAt=0;if(cur){fadeOut(cur,10);cur=null}setTimeout(()=>{if(run.on&&!cur)pause()},10500);toast('Arrêt automatique : le son s\'éteint doucement.')}
  if(run.on&&!TM()&&Date.now()-run.t0+run.acc-run.logged>=300000)logLibre();
  refocusTick();emit('tick');
- if(st.land==='heure'&&++hrT>=60){hrT=0;ui()} // le paysage suit l'heure : on vérifie toutes les 30 s
+ if(++hrT>=60){hrT=0;lumApply();if(st.land==='heure')ui()} // le paysage et la lumière chaude suivent l'heure : on vérifie toutes les 30 s
  drawFace();
 }
 let hrT=0;
@@ -758,7 +759,7 @@ $('#wl').onchange=e=>{st.wl=e.target.checked;save();lockScreen()};
 $('#land').onchange=e=>{st.land=e.target.value;rndScene=null;save();ui()};
 $('#brk').onchange=e=>{st.brk=e.target.value;if(st.brk!=='none')st.last[TR[st.brk].pl.id]=st.brk;if(run.on&&run.phase==='break'&&TM())playTrack(phaseTrack());save();ui()};
 /* Liste des raccourcis : une seule source pour la fenêtre (bouton en haut, touche ?) et les Réglages. */
-const KEYS=[['Espace','Lecture ou pause, en fondu'],['S','Démarrer vite ; sans objectif écrit, les 5 minutes sans pression'],['T','Noter une pensée qui te distrait'],['P','Pause active ou respiration'],['M','Couper ou remettre le son, en douceur'],['N','Son suivant de la playlist'],['F','Plein écran'],['?','Afficher cette liste'],['Échap','Fermer']];
+const KEYS=[['Espace','Lecture ou pause, en fondu'],['S','Démarrer vite ; sans objectif écrit, les 5 minutes sans pression'],['T','Noter une pensée qui te distrait'],['P','Pause active ou respiration'],['M','Couper ou remettre le son, en douceur'],['N','Son suivant de la playlist'],['F','Plein écran'],['Z','Mode Zen : seulement le paysage et le cadran'],['?','Afficher cette liste'],['Échap','Fermer']];
 $$('[data-keys]').forEach(d=>d.innerHTML=KEYS.map(([k,t])=>`<div><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`).join(''));
 $('#openKeys').onclick=()=>openM('#keyM');
 /* Raccourcis : désactivés pendant la saisie d'un texte, dans une fenêtre ouverte et en mode nuit. */
@@ -767,6 +768,8 @@ document.addEventListener('keydown',e=>{
  const om=openModal();
  if(e.key==='Escape'){
   if(om){closeM('#'+om.id);return}
+  if(!$('#lumPop').hidden){lumPop(false);return}
+  if(ZEN.on){zen(false);return}
   if(psOpen()){psClose();return}
   if(ACT.forced)actClose();
   return;
@@ -785,7 +788,56 @@ document.addEventListener('keydown',e=>{
  else if(k==='m')toggleMute();
  else if(k==='p')actKey();
  else if(k==='s')quickStart();
+ else if(k==='z')zen(!ZEN.on);
 });
+
+/* ---------- Mode Zen : seulement le paysage animé, le cadran et l'objectif ----------
+   Touche Z, bouton Zen ; un clic, Z ou Échap réaffichent tout. Le curseur disparaît après 3 s sans bouger. */
+const ZEN={on:false,t:0,h:0};
+function zen(on){
+ if(on===ZEN.on||(on&&(NI.on||openModal())))return;
+ ZEN.on=on;const d=document.documentElement;d.classList.toggle('zen',on);d.classList.remove('idle');
+ $('#zenB').setAttribute('aria-pressed',on);lumPop(false);if(on&&psOpen())psClose();
+ const h=$('#zenH');clearTimeout(ZEN.h);
+ if(on){h.hidden=false;h.classList.remove('out');ZEN.h=setTimeout(()=>h.classList.add('out'),3500);zenIdle()}
+ else{h.hidden=true;clearTimeout(ZEN.t)}
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+}
+function zenIdle(){clearTimeout(ZEN.t);document.documentElement.classList.remove('idle');if(ZEN.on)ZEN.t=setTimeout(()=>document.documentElement.classList.add('idle'),3000)}
+$('#zenB').onclick=e=>{e.stopPropagation();zen(true)};
+document.addEventListener('pointermove',()=>{if(ZEN.on)zenIdle()});
+document.addEventListener('click',e=>{if(ZEN.on&&!e.target.closest('.modal,.toast')){e.preventDefault();e.stopPropagation();zen(false)}},true); // le clic qui sort du mode Zen ne déclenche rien d'autre
+
+/* ---------- Luminosité et lumière chaude ----------
+   Deux voiles posés sur toute la page : un noir pour la luminosité (le paysage et les textes baissent ensemble),
+   un ambré en mode « produit » qui retire un peu de bleu. « Le soir » : de 20 h à 7 h, d'après l'horloge de l'appareil. */
+const warmNow=()=>st.warmL==='on'||(st.warmL==='auto'&&(()=>{const h=new Date().getHours();return h>=20||h<7})());
+function lumApply(){$('#veil').style.opacity=(1-st.lum).toFixed(2);$('#warmV').style.opacity=warmNow()?.3:0}
+function lumUI(){
+ $$('[data-lum]').forEach(i=>i.value=st.lum);$$('[data-lumv]').forEach(s=>s.textContent=Math.round(st.lum*100)+' %');
+ $$('[data-warm] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.warmL));
+ const w=st.warmL==='auto'?(warmNow()?'Le soir, de 20 h à 7 h : elle est allumée en ce moment.':'Elle s\'allumera d\'elle-même à 20 h, jusqu\'à 7 h.'):'Une teinte ambrée très douce, qui retire un peu de bleu, pour ménager les yeux dans le noir.';
+ $$('[data-warmh]').forEach(p=>p.textContent=w);
+}
+$$('[data-lum]').forEach(i=>i.addEventListener('input',e=>{st.lum=+e.target.value;lumApply();lumUI();save()}));
+$$('[data-warm]').forEach(sg=>sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.warmL=b.dataset.v;lumApply();lumUI();save()}));
+function lumPop(open){const p=$('#lumPop');if(open===!p.hidden)return;p.hidden=!open;$('#lumB').setAttribute('aria-expanded',open);if(open){lumUI();p.querySelector('input').focus()}}
+$('#lumB').onclick=e=>{e.stopPropagation();lumPop($('#lumPop').hidden)};
+document.addEventListener('pointerdown',e=>{if(!$('#lumPop').hidden&&!e.target.closest('#lumPop,#lumB'))lumPop(false)});
+$('#pulseV').onchange=e=>{st.pulseV=e.target.checked;save()};
+
+/* ---------- Aura qui suit le rythme ----------
+   En sport, un éclat doux à chaque coup de grosse caisse (au plus 2,5 par seconde) ; sur la musique, une respiration lente
+   calée sur le tempo, un peu plus marquée quand la musique pulse (bêta, gamma). Jamais au rythme de la pulsation elle-même. */
+function auraAt(){
+ if(!st.pulseV||!run.on||!cur||!AC||still.matches||AC.state!=='running')return 0;
+ const now=AC.currentTime-(AC.outputLatency||AC.baseLatency||0);let v=0;
+ for(const L of cur.Ls){
+  if(L.kicks){let last=-1;for(const k of L.kicks)if(k<=now&&k>last)last=k;if(last>=0)v=Math.max(v,.75*Math.exp(-(now-last)/.17))}
+  else if(L.pulse){const x=((now-L.pulse.t0)/L.pulse.per%1+1)%1;v=Math.max(v,L.pulse.amp*(.5-.5*Math.cos(2*Math.PI*x)))}
+ }
+ return v;
+}
 
 /* ---------- Plein écran et installation ---------- */
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
@@ -813,7 +865,7 @@ if(TOPWIN&&'serviceWorker' in navigator&&window.isSecureContext&&location.protoc
 }
 
 /* ---------- Cercle animé ---------- */
-const cv=$('#viz'),g2=cv.getContext('2d');let td=null,VW=0,breathS=0;
+const cv=$('#viz'),g2=cv.getContext('2d'),dialEl=$('.dial');let td=null,VW=0,breathS=0,auraS=0,auraO=-1;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 function vizSize(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;VW=r.width;cv.width=r.width*d;cv.height=r.height*d;g2.setTransform(d,0,0,d,0,0)}
 new ResizeObserver(vizSize).observe(cv);
@@ -824,6 +876,7 @@ function frame(now){
  const w=VW,cx=w/2,cy=w/2,R=w*.465;g2.clearRect(0,0,w,w);
  const bp=breathAt(),br=bp?bp.k*(bp.soft?.6:1):0;
  breathS+=(br-breathS)*.1;
+ const au=auraAt();auraS+=(au-auraS)*(au>auraS?.6:.18);const ao=Math.round(auraS*100)/100;if(ao!==auraO){auraO=ao;dialEl.style.setProperty('--aura',ao)}
  const rd=R*(.55+.3*breathS);
  const gr=g2.createRadialGradient(cx,cy,0,cx,cy,rd);gr.addColorStop(0,c+'38');gr.addColorStop(1,c+'00');
  g2.fillStyle=gr;g2.beginPath();g2.arc(cx,cy,rd,0,7);g2.fill();
@@ -840,6 +893,7 @@ function frame(now){
 /* Réapplique tout l'état (au démarrage, ou après l'import d'une sauvegarde). */
 function applyState(){
  $('#vol').value=st.vol;$('#bal').value=st.bal;$('#long').checked=!!st.long;$('#evo').checked=!!st.evo;$('#actChk').checked=!!st.act;$('#wl').checked=!!st.wl;
+ lumApply();lumUI();$('#pulseV').checked=!!st.pulseV;
  setVol();setBal();setTrk();setWarm();setMove();ambSync();mixBadge();
  renderList();renderPL();renderSelects();renderStats();comfortUI();emit('state');ui();
 }
@@ -849,6 +903,7 @@ function boot(d){
  run.left=phaseLen();ACT.i=Math.max(0,st.exo);
  skySize();addEventListener('resize',()=>{clearTimeout(skyT);skyT=setTimeout(skySize,120)});
  $('#vol').value=st.vol;$('#bal').value=st.bal;$('#long').checked=!!st.long;$('#evo').checked=!!st.evo;$('#actChk').checked=!!st.act;$('#wl').checked=!!st.wl;
+ lumApply();lumUI();$('#pulseV').checked=!!st.pulseV;
  renderList();renderPL();renderSci();renderSelects();renderStats();instHint();comfortUI();emit('boot');ui();
  requestAnimationFrame(frame);
  window.claude?.hot?.snapshot?.(()=>({st}));

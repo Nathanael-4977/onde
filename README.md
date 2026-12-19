@@ -12,11 +12,12 @@ Sons de concentration générés en direct dans le navigateur (Web Audio), sans 
 - **Mixeur** : ajoute pluie, feu, vagues, café… par-dessus le son, enregistre tes mélanges. Confort d'écoute : chaleur (adoucit les aigus des bruits) et mouvement doux (le vent, les vagues, les oiseaux glissent lentement d'une enceinte à l'autre).
 - **Mode nuit** : son pour s'endormir qui baisse doucement, réveil progressif avec lever de soleil.
 - **Paysages** : un par playlist, au hasard, ou selon l'heure de la journée (aube, journée, couchant, nuit).
+- **Écran de nuit** : mode Zen (seulement le paysage, le cadran et l'objectif), luminosité réglable, lumière chaude (toujours ou le soir), aura douce autour du cadran qui suit le tempo.
 - **Statistiques** : minutes par jour, heures de concentration, sons préférés, objectifs, mur des réalisations.
 - **Tes données** : sauvegarde complète en .json (export, puis import en fusionnant ou en remplaçant), tableau des sessions en CSV.
 - Installable (PWA), plein écran, fonctionne hors ligne.
 
-Raccourcis : Espace lecture/pause, S démarrer vite, T noter une pensée, P pause active, M couper le son, N son suivant, F plein écran, ? afficher la liste des raccourcis (aussi le bouton « Raccourcis » en haut de l'écran), Échap fermer.
+Raccourcis : Espace lecture/pause, S démarrer vite, T noter une pensée, P pause active, M couper le son, N son suivant, F plein écran, Z mode Zen, ? afficher la liste des raccourcis (aussi le bouton « Raccourcis » en haut de l'écran), Échap fermer.
 
 Tout reste dans le navigateur (localStorage) : aucune donnée n'est envoyée. La voix des séances guidées est celle de l'appareil.
 

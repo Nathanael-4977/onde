@@ -29,7 +29,7 @@ button{cursor:pointer}
 .top nav+.tools{margin-left:4px}
 .tb{min-height:42px;font-size:.92rem}
 .tb.ic{width:42px}
-@media(max-width:900px){#openKeys{width:42px;padding:0}#openKeys .kbl{display:none}}
+@media(max-width:900px){#openKeys,#zenB{width:42px;padding:0}#openKeys .kbl,#zenB .tbl{display:none}}
 .center{display:grid;place-items:center;align-content:center;gap:16px;padding:0 16px}
 .dial{position:relative;aspect-ratio:1;width:min(70vw,430px,52svh)}
 .disc{position:absolute;inset:7%;border-radius:50%;background:var(--glass);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid #ffffff26;box-shadow:0 30px 80px -30px #000c,inset 0 1px 0 #ffffff26}
@@ -400,4 +400,30 @@ kbd{display:inline-block;min-width:2.2em;padding:3px 9px;border-radius:8px;borde
  .plr{grid-template-columns:minmax(0,7.5rem) minmax(0,1fr) auto}
 }
 @media(max-width:480px){.tb:not(.ic){padding:0 12px}.mxr{grid-template-columns:minmax(0,7rem) minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.wl li{grid-template-columns:minmax(0,1fr);gap:4px}.psr .gl{padding:0 14px}.wr span{display:none}}
+/* --- luminosité, lumière chaude (voiles par-dessus tout, qui ne gênent pas les clics) --- */
+.veil,.warmv{position:fixed;inset:0;pointer-events:none;opacity:0}
+.veil{z-index:61;background:#000;transition:opacity .35s}
+.warmv{z-index:60;background:#ff9a3c;mix-blend-mode:multiply;transition:opacity 2.5s}
+.stage>.top{z-index:5} /* le panneau Luminosité passe au-dessus du cadran */
+.lpop{position:absolute;top:calc(100% - 6px);right:clamp(16px,3vw,36px);z-index:30;width:min(340px,calc(100vw - 32px));display:grid;gap:14px;padding:18px;border-radius:20px;background:#0f2128f2;border:1px solid #ffffff22;box-shadow:0 24px 60px #000a}
+.lpop .seg button{background:#ffffff0d}
+.lpop .seg button[aria-pressed=true]{background:var(--ink)}
+.lpop .hint{margin:0}
+/* --- aura qui suit le rythme --- */
+.dial::before{content:"";position:absolute;inset:-6%;border-radius:50%;pointer-events:none;opacity:var(--aura,0);
+ background:radial-gradient(circle,transparent 74%,color-mix(in srgb,var(--hue) 55%,transparent) 83%,color-mix(in srgb,var(--hue) 18%,transparent) 89%,transparent 97%)}
+/* --- mode Zen : le paysage, le cadran et l'objectif, rien d'autre --- */
+html.zen,html.zen body{overflow:hidden}
+.zen .app{position:fixed;inset:0;z-index:15;grid-template-columns:minmax(0,1fr);min-height:0;height:100%}
+.zen .side,.zen .top,.zen .ctrls,.zen .bar,.zen .cards,.zen .note:not(.zenh),.zen #ritR,.zen #hiitR,.zen .tn,.zen .tp{display:none!important}
+.zen .stage{grid-template-rows:1fr;min-height:0}
+.zen .center{padding:24px 16px;gap:22px}
+.zen .dial{width:min(76vw,540px,62svh)}
+.zen .disc{background:rgba(8,16,20,.28)}
+.zen .goalr{pointer-events:none}
+.zen .gpill:not(.set){display:none}
+.zen .gpill.set svg{display:none}
+.zen.idle,.zen.idle *{cursor:none!important}
+.zenh{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);opacity:1;transition:opacity 1.2s;white-space:nowrap;max-width:calc(100vw - 32px);white-space:normal}
+.zenh.out{opacity:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

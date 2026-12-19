@@ -1,5 +1,5 @@
 /* Onde : fonctionne hors ligne. Réseau d'abord (pour avoir la dernière version), sinon la copie gardée. */
-const V='onde-5';
+const V='onde-6';
 const CORE=['./','index.html','css/onde.css','js/donnees.js','js/seances.js','js/sons.js','js/paysages.js','js/app.js','js/pensees.js','js/voix.js','js/sauvegarde.js','manifest.webmanifest','icones/icone-180.png','icones/icone-192.png','icones/icone-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
