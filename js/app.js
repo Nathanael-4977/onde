@@ -58,6 +58,10 @@ function fix(){
  if(!['all','ok','mi','non'].includes(st.wallF))st.wallF='all';
  if(!['todo','all'].includes(st.psF))st.psF='todo';
  st.ses=st.ses.filter(s=>s&&typeof s==='object'&&+s.t>0);if(st.ses.length>SESMAX)st.ses.splice(0,st.ses.length-SESMAX);
+ // durées impossibles (ancien bug du mode Libre : des centaines de milliers d'heures) : on les retire et on recalcule la journée
+ st.ses=st.ses.filter(s=>!(+s.m>1440));
+ for(const d in st.hist)if(!(+st.hist[d]<=1440)){const m=st.ses.filter(s=>isFocus(s)&&dkey(new Date(s.t))===d).reduce((a,s)=>a+(+s.m||0),0);if(m)st.hist[d]=Math.min(1440,m);else delete st.hist[d]}
+ if(!(+st.min<=1440))st.min=0;
  st.v=SCHEMA;
  if(typeof st.mixT!=='number')st.mixT=1;
  buildMixes();
@@ -80,7 +84,7 @@ let view=null,libre=null;
 
 /* ---------- Journal des sessions ---------- */
 /* k : work (Pomodoro), libre, rit (5 minutes), sport, medit. Seuls les trois premiers comptent comme concentration. */
-const isFocus=s=>!s.k||s.k==='work'||s.k==='libre'||s.k==='rit';
+function isFocus(s){return !s.k||s.k==='work'||s.k==='libre'||s.k==='rit'} // fonction déclarée : fix() s'en sert dès le démarrage
 function pushSes(o){st.ses.push(o);if(st.ses.length>SESMAX)st.ses.splice(0,st.ses.length-SESMAX)}
 function logSession(min,tr,kind,full,k){
  const d=today();if(st.day!==d){st.day=d;st.n=0;st.min=0}
@@ -95,6 +99,7 @@ function logLibre(){
  if(TM())return;
  const tot=run.acc+(run.on?Date.now()-run.t0:0),un=tot-run.logged;if(un<60000)return;
  const m=Math.floor(un/60000),tr=cur?cur.tr:libre||TR[st.work];run.logged+=m*60000;
+ if(m>720)return; // plus de 12 h d'un coup : ce n'est pas de l'écoute
  if(!tr||['soir','break','medit'].includes(tr.pl.kind))return;
  if(tr.pl.kind==='sport')logOther(m,tr,'sport');else logSession(m,tr,'libre');
 }
@@ -128,7 +133,7 @@ function phaseTrack(){if(run.sp)return run.sp.tr;if(!MODES[st.mode])return libre
 function start(){
  audioOn();
  run.on=true;run.started=true;
- if(TM())run.endAt=Date.now()+run.left;else run.t0=Date.now();
+ run.t0=Date.now();if(TM())run.endAt=Date.now()+run.left;
  if(st.stop&&!run.stopAt)run.stopAt=Date.now()+st.stop*60000;
  playTrack(phaseTrack());
  ambSync();lockScreen();
@@ -158,6 +163,7 @@ function nextPhase(auto){
 }
 function resetTimer(){spCancel();logLibre();if(run.started)run.sid=uid();run.rfN=0;ACT.forced=false;run.big=false;run.phase='work';run.left=phaseLen();run.acc=0;run.logged=0;run.t0=Date.now();run.wound=false;if(run.on&&TM())run.endAt=Date.now()+run.left;else if(!run.on)run.started=false;actReset()} // à l'arrêt : de nouveau « Prêt à commencer »
 function tick(){
+ if(TM()){run.t0=Date.now();run.acc=0;run.logged=0} // sous minuteur, le chrono de l'écoute libre reste à zéro : passer à « Libre » part de maintenant (et non de 1970)
  if(run.on&&TM()){
   run.left=run.endAt-Date.now();
   if(!run.sp&&st.evo&&run.phase==='work'&&run.left<=120000&&run.left>0)windDown();
@@ -601,6 +607,12 @@ $('#csv').onclick=()=>{
  const rows=[['date','heure de début','minutes','playlist','son','objectif','résultat','type']].concat(st.ses.map(s=>{const d=new Date(s.t-s.m*60000);return[d.toLocaleDateString('fr-FR'),d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),s.m,PLID[s.pl]?.name||'',TR[s.tr]?.name||'',s.g||'',R[s.r]||'',K[s.k]||'Pomodoro']}));
  const csv='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='onde-statistiques.csv';document.body.append(a);a.click();a.remove();
+};
+/* remise à zéro : sessions, minutes par jour, série et objectifs ; les pensées, les mélanges et les réglages restent */
+$('#stWipe').onclick=e=>{
+ if(!armed(e.currentTarget,'Toucher encore pour tout remettre à zéro'))return;
+ hideBilan();st.ses=[];st.hist={};st.n=0;st.min=0;if(!TM())run.logged=run.acc+(run.on?Date.now()-run.t0:0); // le temps déjà écouté ne revient pas
+ saveNow();renderStats();ui();toast('Tes statistiques repartent de zéro.');
 };
 const tipEl=$('#tip');
 document.addEventListener('pointerover',e=>{const t=e.target.closest('[data-tip]');if(!t){tipEl.hidden=true;return}tipEl.textContent=t.dataset.tip;tipEl.hidden=false;const r=t.getBoundingClientRect(),w=tipEl.offsetWidth;tipEl.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';tipEl.style.top=Math.max(8,r.top-tipEl.offsetHeight-8)+'px'});
